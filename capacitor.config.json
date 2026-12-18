@@ -3,8 +3,12 @@
   "appName": "SnowTV",
   "webDir": "dist",
   "server": {
-    "androidScheme": "http",
-    "cleartext": true
+    "url": "https://snowtv-server.onrender.com",
+    "cleartext": true,
+    "allowNavigation": [
+      "snowtv-server.onrender.com",
+      "*.onrender.com"
+    ]
   },
   "android": {
     "allowMixedContent": true,
