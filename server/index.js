@@ -5,9 +5,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawn, spawnSync } from 'node:child_process';
+import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { scanMediaDirectories, convertSrtToVtt, decodeSubtitleBuffer } from './scanner.js';
 import { probeMediaFile, findKeyframeStartTime, ffmpegPath } from './mediaProbe.js';
+import {
+  getDriveConfig,
+  getDriveAuthHeadersAndQuery,
+  scanGoogleDriveLibrary
+} from './driveProvider.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -79,23 +85,75 @@ let appState = loadState();
 saveState(appState);
 
 let cachedScan = { seriesList: [], episodeFileMap: new Map(), imageFileMap: new Map() };
+let cachedDrive = { seriesList: [], driveEpisodeMap: new Map(), driveImageMap: new Map() };
 let lastScanTime = 0;
+let lastDriveScanTime = 0;
+let driveScanInFlight = null;
 
-function refreshLibrary() {
+function refreshLocalLibrary() {
+  if (process.env.LOCAL_MEDIA_ENABLED === 'false') {
+    cachedScan = { seriesList: [], episodeFileMap: new Map(), imageFileMap: new Map() };
+    lastScanTime = Date.now();
+    return cachedScan;
+  }
   const dirs = [DEFAULT_MEDIA_DIR, ...(appState.extraMediaDirs || [])];
   cachedScan = scanMediaDirectories(dirs);
   lastScanTime = Date.now();
   return cachedScan;
 }
 
-refreshLibrary();
+async function refreshDriveLibrary(force = false) {
+  const cfg = getDriveConfig();
+  if (!cfg.enabled) {
+    cachedDrive = { seriesList: [], driveEpisodeMap: new Map(), driveImageMap: new Map() };
+    return cachedDrive;
+  }
+  if (!force && lastDriveScanTime > 0 && Date.now() - lastDriveScanTime < 60000) {
+    return cachedDrive;
+  }
+  if (driveScanInFlight) return driveScanInFlight;
+
+  driveScanInFlight = scanGoogleDriveLibrary()
+    .then((result) => {
+      cachedDrive = result;
+      lastDriveScanTime = Date.now();
+      console.log(`☁️  Google Drive escaneado: ${result.seriesList.length} título(s) encontrados.`);
+      return result;
+    })
+    .catch((err) => {
+      console.error('❌ Error escaneando Google Drive:', err.message);
+      return cachedDrive;
+    })
+    .finally(() => {
+      driveScanInFlight = null;
+    });
+
+  return driveScanInFlight;
+}
+
+refreshLocalLibrary();
+refreshDriveLibrary(true);
+
+function refreshLibrary() {
+  refreshLocalLibrary();
+  return cachedScan;
+}
+
+async function getMergedCatalogAsync() {
+  if (Date.now() - lastScanTime > 15000) {
+    refreshLocalLibrary();
+  }
+  await refreshDriveLibrary(false);
+  return getMergedCatalog();
+}
 
 function getMergedCatalog() {
-  if (Date.now() - lastScanTime > 15000) {
-    refreshLibrary();
-  }
-
   const combined = [];
+
+  for (const s of cachedDrive.seriesList) {
+    const override = appState.seriesOverrides[s.id] || {};
+    combined.push({ ...s, ...override, seasons: s.seasons });
+  }
 
   for (const s of cachedScan.seriesList) {
     const override = appState.seriesOverrides[s.id] || {};
@@ -170,33 +228,57 @@ app.get('/api/network', (req, res) => {
   });
 });
 
-app.get('/api/bootstrap', (_req, res) => {
-  const series = getMergedCatalog();
+app.get('/api/bootstrap', async (_req, res) => {
+  const series = await getMergedCatalogAsync();
+  const driveCfg = getDriveConfig();
   res.json({
     series,
     favorites: appState.favorites || [],
     progress: appState.progress || {},
     settings: {
       defaultMediaDir: DEFAULT_MEDIA_DIR,
-      extraMediaDirs: appState.extraMediaDirs || []
+      extraMediaDirs: appState.extraMediaDirs || [],
+      driveEnabled: driveCfg.enabled,
+      driveFolderId: driveCfg.folderId
     }
   });
 });
 
-app.post('/api/scan', (_req, res) => {
-  refreshLibrary();
+app.post('/api/scan', async (_req, res) => {
+  refreshLocalLibrary();
+  await refreshDriveLibrary(true);
+  const series = getMergedCatalog();
   res.json({
     ok: true,
-    scannedCount: cachedScan.seriesList.length,
-    series: getMergedCatalog()
+    scannedCount: cachedScan.seriesList.length + cachedDrive.seriesList.length,
+    series
   });
 });
 
 app.get('/api/media-info/:epId', async (req, res) => {
   const epId = req.params.epId;
-  const entry = cachedScan.episodeFileMap.get(epId);
   const uploaded = (appState.uploadedSubs?.[epId] || []).filter((u) => fs.existsSync(u.filePath));
 
+  // Caso 1: Archivo en Google Drive
+  const driveEntry = cachedDrive.driveEpisodeMap.get(epId);
+  if (driveEntry) {
+    const externalSubtitles = [
+      ...(driveEntry.externalSubs || []).map((s) => ({ id: s.id, title: s.title })),
+      ...uploaded.map((u) => ({ id: u.id, title: u.title }))
+    ];
+    return res.json({
+      isLocal: false,
+      isDrive: true,
+      duration: driveEntry.duration || 0,
+      audioTracks: [],
+      subtitleTracks: [],
+      externalSubtitles,
+      needsRemux: false
+    });
+  }
+
+  // Caso 2: Archivo local en disco
+  const entry = cachedScan.episodeFileMap.get(epId);
   if (!entry || !fs.existsSync(entry.filePath)) {
     return res.json({
       isLocal: false,
@@ -435,6 +517,54 @@ app.post('/api/favorites/:seriesId', (req, res) => {
 });
 
 app.get('/stream/:epId', async (req, res) => {
+  // Caso 1: Streaming directo desde Google Drive API v3 con soporte HTTP 206 Range
+  const driveEntry = cachedDrive.driveEpisodeMap.get(req.params.epId);
+  if (driveEntry) {
+    const cfg = getDriveConfig();
+    if (!cfg.enabled) return res.status(503).send('Google Drive no configurado.');
+
+    const controller = new AbortController();
+    req.on('close', () => controller.abort());
+
+    try {
+      const { headers, querySuffix } = await getDriveAuthHeadersAndQuery(cfg);
+      if (req.headers.range) {
+        headers.Range = req.headers.range;
+      }
+
+      const driveUrl = `https://www.googleapis.com/drive/v3/files/${driveEntry.driveFileId}?alt=media&supportsAllDrives=true${querySuffix}`;
+      const upstream = await fetch(driveUrl, { headers, signal: controller.signal });
+
+      if (!upstream.ok && upstream.status !== 206) {
+        return res.status(upstream.status).send('Error al leer video desde Google Drive');
+      }
+
+      const outHeaders = {
+        'Content-Type': upstream.headers.get('content-type') || driveEntry.mimeType || 'video/mp4',
+        'Accept-Ranges': 'bytes'
+      };
+      if (upstream.headers.get('content-length')) {
+        outHeaders['Content-Length'] = upstream.headers.get('content-length');
+      }
+      if (upstream.headers.get('content-range')) {
+        outHeaders['Content-Range'] = upstream.headers.get('content-range');
+      }
+
+      res.writeHead(upstream.status, outHeaders);
+      if (upstream.body) {
+        Readable.fromWeb(upstream.body).pipe(res);
+      } else {
+        res.end();
+      }
+    } catch (err) {
+      if (err.name !== 'AbortError' && !res.headersSent) {
+        res.status(502).send('Error de conexión con Google Drive');
+      }
+    }
+    return;
+  }
+
+  // Caso 2: Archivo local en disco
   const entry = cachedScan.episodeFileMap.get(req.params.epId);
   if (!entry || !fs.existsSync(entry.filePath)) {
     return res.status(404).send('Archivo de video no encontrado. Ejecutá un re-escaneo.');
@@ -544,10 +674,30 @@ app.get('/stream/:epId', async (req, res) => {
 app.get('/subtitles/:epId', async (req, res) => {
   const { epId } = req.params;
   const entry = cachedScan.episodeFileMap.get(epId);
+  const driveEntry = cachedDrive.driveEpisodeMap.get(epId);
   const startSec = Math.max(0, Number(req.query.start) || 0);
   const delaySec = Number(req.query.delay) || 0;
 
   if (req.query.extId) {
+    // Subtítulo almacenado en Google Drive (.vtt o .srt)
+    const driveSub = (driveEntry?.externalSubs || []).find((s) => s.id === req.query.extId);
+    if (driveSub) {
+      try {
+        const cfg = getDriveConfig();
+        const { headers, querySuffix } = await getDriveAuthHeadersAndQuery(cfg);
+        const subUrl = `https://www.googleapis.com/drive/v3/files/${driveSub.driveFileId}?alt=media&supportsAllDrives=true${querySuffix}`;
+        const upstream = await fetch(subUrl, { headers });
+        if (!upstream.ok) return res.status(404).send('No se pudo leer subtítulo de Drive');
+        const buf = Buffer.from(await upstream.arrayBuffer());
+        const rawText = decodeSubtitleBuffer(buf);
+        const vtt = convertSrtToVtt(rawText, { seekStartSec: startSec, delaySec });
+        res.setHeader('Content-Type', 'text/vtt; charset=utf-8');
+        return res.send(vtt);
+      } catch {
+        return res.status(502).send('Error leyendo subtítulo de Google Drive');
+      }
+    }
+
     const uploadedList = appState.uploadedSubs?.[epId] || [];
     const extList = entry?.externalSubs || [];
     const found =
@@ -667,6 +817,30 @@ app.get('/posters/auto/:epId', async (req, res) => {
     return res.sendFile(cachedThumb);
   }
   res.status(404).send('No se pudo generar miniatura');
+});
+
+// --- Proxy de miniaturas HD y portadas desde Google Drive ---
+app.get('/posters/drive/:imgKey', async (req, res) => {
+  const imgEntry = cachedDrive.driveImageMap.get(req.params.imgKey);
+  if (!imgEntry) return res.status(404).send('Miniatura no encontrada');
+
+  try {
+    const cfg = getDriveConfig();
+    const { headers, querySuffix } = await getDriveAuthHeadersAndQuery(cfg);
+    const targetUrl = imgEntry.driveFileId
+      ? `https://www.googleapis.com/drive/v3/files/${imgEntry.driveFileId}?alt=media&supportsAllDrives=true${querySuffix}`
+      : imgEntry.thumbnailLink;
+
+    const upstream = await fetch(targetUrl, imgEntry.driveFileId ? { headers } : {});
+    if (!upstream.ok) return res.status(404).send('No se pudo cargar imagen de Drive');
+
+    res.setHeader('Content-Type', upstream.headers.get('content-type') || 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    const buf = Buffer.from(await upstream.arrayBuffer());
+    res.send(buf);
+  } catch {
+    res.status(502).send('Error cargando miniatura de Drive');
+  }
 });
 
 app.get('/posters/:imgId', (req, res) => {

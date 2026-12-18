@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: snowtv-server
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: node server/index.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: LOCAL_MEDIA_ENABLED
+        value: "false"
+      - key: GOOGLE_DRIVE_FOLDER_ID
+        value: "1bVOGAEcZXkq65NVmtyBl7lCT3wF8YLPC"
+      - key: GOOGLE_DRIVE_API_KEY
+        sync: false

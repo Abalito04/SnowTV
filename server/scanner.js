@@ -17,11 +17,11 @@ const SYSTEM_DIRS = new Set([
 
 const SUBS_FOLDER_NAMES = new Set(['subs', 'sub', 'subtitles', 'subtitulos', 'subtítulos']);
 
-function isMovieCollectionDir(name) {
+export function isMovieCollectionDir(name) {
   return /^(pelis?|pel[ií]culas?|movies?|films?|cine)\b/i.test(name.trim());
 }
 
-function isSeriesCollectionDir(name) {
+export function isSeriesCollectionDir(name) {
   return /^(series?|tv(\s*shows?)?|novelas?)\b/i.test(name.trim());
 }
 
@@ -29,11 +29,11 @@ function isSeriesCollectionDir(name) {
 const GENRE_FOLDER_REGEX =
   /^(anime|animes|acci[oó]n|aventura|aventuras|ciencia\s*ficci[oó]n|sci[\s-]*fi|comedia|comedias|drama|dramas|fantas[ií]a|terror|horror|suspenso|thriller|romance|documentales?|infantil|ni[ñn]os|animaci[oó]n|cl[aá]sicos?|superh[eé]roes?|marvel|dc|sagas?|policial|crimen|guerra|musical|western)$/i;
 
-function isGenreCategoryDir(name) {
+export function isGenreCategoryDir(name) {
   return GENRE_FOLDER_REGEX.test(name.trim());
 }
 
-function cleanCategoryLabel(folderName) {
+export function cleanCategoryLabel(folderName) {
   return folderName
     .replace(/^(pelis?|pel[ií]culas?|series?)\s+(de\s+)?/i, '')
     .trim();
@@ -48,7 +48,7 @@ function hashId(prefix, input) {
   return `${prefix}-${hash}`;
 }
 
-function cleanMovieTitle(filename) {
+export function cleanMovieTitle(filename) {
   const rawBase = path.parse(filename).name;
   let year = null;
   const yearMatch = rawBase.match(/(?:^|[\s._([\-])((?:19|20)\d{2})(?:[\s._)\]\-]|$)/);
@@ -78,7 +78,7 @@ function cleanMovieTitle(filename) {
 }
 
 // Detecta si un archivo tiene numeración explícita de capítulo de serie (S01E02, 1x02, Cap 3, Ep 04, 01 - Piloto)
-function hasEpisodePattern(filename) {
+export function hasEpisodePattern(filename) {
   const base = path.parse(filename).name.trim();
   return (
     /[sS]\d{1,2}\s*[eE]\d{1,3}/.test(base) ||
@@ -88,7 +88,7 @@ function hasEpisodePattern(filename) {
   );
 }
 
-function parseEpisodeFilename(filename, defaultSeason = 1, fallbackIndex = 1) {
+export function parseEpisodeFilename(filename, defaultSeason = 1, fallbackIndex = 1) {
   const base = path.parse(filename).name;
 
   let match = base.match(/[sS](\d{1,2})\s*[eE](\d{1,3})/);
@@ -140,13 +140,13 @@ function parseEpisodeFilename(filename, defaultSeason = 1, fallbackIndex = 1) {
   };
 }
 
-function parseSeasonFolderName(folderName) {
+export function parseSeasonFolderName(folderName) {
   const match = folderName.match(/^(?:temporada|season|temp|t|s)\s*(\d{1,2})\b/i);
   if (match) return parseInt(match[1], 10);
   return null;
 }
 
-function buildExternalSubLabel(videoBase, subFilename) {
+export function buildExternalSubLabel(videoBase, subFilename) {
   const subBase = path.parse(subFilename).name;
   let suffix = subBase;
   if (subBase.toLowerCase().startsWith(videoBase.toLowerCase())) {

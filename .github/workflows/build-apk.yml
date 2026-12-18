@@ -30,9 +30,15 @@ jobs:
       - name: Compilar interfaz web de SnowTV
         run: npm run build
 
-      - name: Generar proyecto Android + soporte Android TV
+      - name: Generar proyecto Android + íconos SnowTV + soporte Android TV
         run: |
           npx cap add android
+          if [ -f resources/icon.jpg ] && [ ! -f resources/icon.png ]; then
+            node -e "import('ffmpeg-static').then(async m => { const { execFileSync } = await import('node:child_process'); execFileSync(m.default, ['-y', '-i', 'resources/icon.jpg', 'resources/icon.png']); })"
+          fi
+          if [ -f resources/icon.png ]; then
+            npx --yes @capacitor/assets generate --android --iconBackgroundColor '#030506' --iconBackgroundColorDark '#030506' --splashBackgroundColor '#030506' --splashBackgroundColorDark '#030506'
+          fi
           node scripts/configure-android-tv.mjs
           npx cap sync android
 
