@@ -517,31 +517,68 @@ app.post('/api/favorites/:seriesId', (req, res) => {
 });
 
 app.get('/stream/:epId', async (req, res) => {
-  // Caso 1: Streaming directo desde Google Drive API v3 con soporte HTTP 206 Range
+  // Caso 1: Streaming directo desde Google Drive API v3 con soporte HTTP 206 Range en bloques de 8 MB
   const driveEntry = cachedDrive.driveEpisodeMap.get(req.params.epId);
   if (driveEntry) {
     const cfg = getDriveConfig();
     if (!cfg.enabled) return res.status(503).send('Google Drive no configurado.');
+
+    const forcedContentType = MIME_BY_EXT[driveEntry.ext] || driveEntry.mimeType || 'video/mp4';
+    const totalSize = Number(driveEntry.size) || 0;
+
+    // Responder peticiones HEAD al instante (muy común en Android TV / celulares antes de dar play)
+    if (req.method === 'HEAD' && totalSize > 0) {
+      res.writeHead(200, {
+        'Content-Type': forcedContentType,
+        'Content-Length': totalSize,
+        'Accept-Ranges': 'bytes'
+      });
+      return res.end();
+    }
 
     const controller = new AbortController();
     req.on('close', () => controller.abort());
 
     try {
       const { headers, querySuffix } = await getDriveAuthHeadersAndQuery(cfg);
-      if (req.headers.range) {
+
+      // Dividir rangos abiertos (bytes=0-) en bloques limpios de 8 MB para arranque instantáneo en Render
+      const CHUNK_SIZE = 8 * 1024 * 1024;
+      if (req.headers.range && totalSize > 0) {
+        const parts = req.headers.range.replace(/bytes=/, '').split('-');
+        const start = Math.max(0, parseInt(parts[0], 10) || 0);
+        const requestedEnd = parts[1] ? parseInt(parts[1], 10) : start + CHUNK_SIZE - 1;
+        const end = Math.min(requestedEnd, start + CHUNK_SIZE - 1, totalSize - 1);
+
+        if (start >= totalSize) {
+          res.writeHead(416, { 'Content-Range': `bytes */${totalSize}` });
+          return res.end();
+        }
+        headers.Range = `bytes=${start}-${end}`;
+      } else if (req.headers.range) {
         headers.Range = req.headers.range;
+      } else if (totalSize > 0) {
+        headers.Range = `bytes=0-${Math.min(CHUNK_SIZE - 1, totalSize - 1)}`;
       }
 
-      const driveUrl = `https://www.googleapis.com/drive/v3/files/${driveEntry.driveFileId}?alt=media&supportsAllDrives=true${querySuffix}`;
+      const driveUrl = `https://www.googleapis.com/drive/v3/files/${driveEntry.driveFileId}?alt=media&acknowledgeAbuse=true&supportsAllDrives=true${querySuffix}`;
       const upstream = await fetch(driveUrl, { headers, signal: controller.signal });
 
       if (!upstream.ok && upstream.status !== 206) {
-        return res.status(upstream.status).send('Error al leer video desde Google Drive');
+        const errBody = await upstream.text().catch(() => '');
+        console.error(
+          `❌ Google Drive stream error [${upstream.status}] para ${driveEntry.filename}:`,
+          errBody.slice(0, 400)
+        );
+        return res.status(upstream.status).send(`Error Google Drive (${upstream.status})`);
       }
 
       const outHeaders = {
-        'Content-Type': upstream.headers.get('content-type') || driveEntry.mimeType || 'video/mp4',
-        'Accept-Ranges': 'bytes'
+        'Content-Type': forcedContentType,
+        'Accept-Ranges': 'bytes',
+        'Cache-Control': 'no-store',
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Expose-Headers': 'Content-Range, Content-Length, Accept-Ranges'
       };
       if (upstream.headers.get('content-length')) {
         outHeaders['Content-Length'] = upstream.headers.get('content-length');
@@ -551,14 +588,26 @@ app.get('/stream/:epId', async (req, res) => {
       }
 
       res.writeHead(upstream.status, outHeaders);
+      if (req.method === 'HEAD') {
+        controller.abort();
+        return res.end();
+      }
+
       if (upstream.body) {
-        Readable.fromWeb(upstream.body).pipe(res);
+        const nodeStream = Readable.fromWeb(upstream.body);
+        nodeStream.on('error', () => {
+          if (!res.writableEnded) res.end();
+        });
+        nodeStream.pipe(res);
       } else {
         res.end();
       }
     } catch (err) {
-      if (err.name !== 'AbortError' && !res.headersSent) {
-        res.status(502).send('Error de conexión con Google Drive');
+      if (err.name !== 'AbortError') {
+        console.error(`❌ Excepción streaming Drive (${driveEntry.filename}):`, err.message);
+        if (!res.headersSent) {
+          res.status(502).send('Error de conexión con Google Drive');
+        }
       }
     }
     return;
