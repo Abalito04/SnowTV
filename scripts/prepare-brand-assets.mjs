@@ -29,7 +29,6 @@ function runFfmpeg(inputPath, vfFilter, outputPath) {
   );
 }
 
-// Priorizar los nuevos diseños .jpeg sobre el viejo icon.jpg
 const iconSrc = pickExisting(['icon.jpeg', 'icon.png', 'icon.jpg']);
 const tvBannerSrc = pickExisting(['tv-banner.jpeg', 'tv-banner.png', 'tv-banner.jpg', 'splash.jpeg']);
 const splashSrc = pickExisting(['splash.jpeg', 'splash.jpg', 'tv-banner.jpeg', 'icon.jpeg']);
@@ -39,12 +38,13 @@ if (!iconSrc) {
   process.exit(0);
 }
 
-console.log('🎨 Generando íconos HD, Banner Android TV 16:9 y Splash universal de SnowTV...');
+console.log('🎨 Generando íconos HD, Banner Android TV 16:9 y Splash grande sin márgenes muertos...');
 
-// 1. Íconos Android Adaptive + Legacy con zona segura (para que ningún celular recorte el copo ni el texto SnowTV)
+// 1. Íconos Android Adaptive + Legacy: recortamos el exceso de margen negro exterior de icon.jpeg
+//    para que el copo + "SnowTV" llenen bien el ícono del celular sin verse chicos ni recortados.
 runFfmpeg(
   iconSrc,
-  'scale=780:780:force_original_aspect_ratio=decrease:flags=lanczos,pad=1024:1024:(ow-iw)/2:(oh-ih)/2:black',
+  'crop=iw*0.56:ih*0.56,scale=640:640:force_original_aspect_ratio=decrease:flags=lanczos,pad=1024:1024:(ow-iw)/2:(oh-ih)/2:black',
   path.join(RES_DIR, 'icon-foreground.png')
 );
 
@@ -56,24 +56,24 @@ runFfmpeg(
 
 runFfmpeg(
   iconSrc,
-  'scale=920:920:force_original_aspect_ratio=decrease:flags=lanczos,pad=1024:1024:(ow-iw)/2:(oh-ih)/2:black',
+  'crop=iw*0.56:ih*0.56,scale=860:860:force_original_aspect_ratio=decrease:flags=lanczos,pad=1024:1024:(ow-iw)/2:(oh-ih)/2:black',
   path.join(RES_DIR, 'icon-only.png')
 );
 
 runFfmpeg(
   iconSrc,
-  'scale=820:820:force_original_aspect_ratio=decrease:flags=lanczos,pad=1024:1024:(ow-iw)/2:(oh-ih)/2:black',
+  'crop=iw*0.56:ih*0.56,scale=720:720:force_original_aspect_ratio=decrease:flags=lanczos,pad=1024:1024:(ow-iw)/2:(oh-ih)/2:black',
   path.join(RES_DIR, 'icon.png')
 );
 
-// 2. Ícono especial para Splash nativo de Android 12/13/14 (encaja 100% dentro del círculo central de 192dp sin recortes)
+// 2. Splash nativo Android 12/13/14+: recortamos el margen negro sobrante para aprovechar al 100% el círculo central de Android 12
 runFfmpeg(
   iconSrc,
-  'scale=680:680:force_original_aspect_ratio=decrease:flags=lanczos,pad=864:864:(ow-iw)/2:(oh-ih)/2:black',
+  'crop=iw*0.52:ih*0.52,scale=576:576:force_original_aspect_ratio=decrease:flags=lanczos,pad=864:864:(ow-iw)/2:(oh-ih)/2:black',
   path.join(RES_DIR, 'splash-android12.png')
 );
 
-// 3. Banner horizontal 16:9 real para el menú principal de Smart TV (Android TV / Google TV Leanback)
+// 3. Banner horizontal 16:9 en Alta Definición para el menú principal de Smart TV (Android TV / Google TV)
 const effectiveBannerSrc = tvBannerSrc || splashSrc || iconSrc;
 runFfmpeg(
   effectiveBannerSrc,
@@ -83,30 +83,32 @@ runFfmpeg(
 
 runFfmpeg(
   effectiveBannerSrc,
-  'scale=960:540:force_original_aspect_ratio=increase:flags=lanczos,crop=960:540',
+  'scale=1280:720:force_original_aspect_ratio=increase:flags=lanczos,crop=1280:720',
   path.join(RES_DIR, 'tv-banner-960x540.png')
 );
 
-// 4. Pantalla de arranque nativa universal 2732x2732 (se ve entera sin deformar ni en celular vertical ni en Smart TV 16:9)
+// 4. Splash nativo universal 2732x2732: quitamos primero el marco negro vacío de splash.jpeg (crop=iw*0.60:ih*0.52)
+//    y lo escalamos a 1120px reales de logo para que se vea GRANDE y nítido en TV y Celular sin cortar letras.
 const effectiveSplashSrc = splashSrc || iconSrc;
 runFfmpeg(
   effectiveSplashSrc,
-  'scale=1040:1040:force_original_aspect_ratio=decrease:flags=lanczos,pad=2732:2732:(ow-iw)/2:(oh-ih)/2:black',
+  'crop=iw*0.60:ih*0.52,scale=1120:1120:force_original_aspect_ratio=decrease:flags=lanczos,pad=2732:2732:(ow-iw)/2:(oh-ih)/2:black',
   path.join(RES_DIR, 'splash.png')
 );
 fs.copyFileSync(path.join(RES_DIR, 'splash.png'), path.join(RES_DIR, 'splash-dark.png'));
 
-// 5. Recursos estáticos para el Favicon y la Pantalla de Carga Animada de la Web / Render
+// 5. Recursos HD para el Favicon y la Pantalla de Carga Animada (Smart TV + Celular + Web)
 runFfmpeg(
   iconSrc,
-  'scale=192:192:force_original_aspect_ratio=decrease:flags=lanczos,pad=192:192:(ow-iw)/2:(oh-ih)/2:black',
+  'crop=iw*0.56:ih*0.56,scale=192:192:force_original_aspect_ratio=decrease:flags=lanczos,pad=192:192:(ow-iw)/2:(oh-ih)/2:black',
   path.join(PUBLIC_DIR, 'favicon.png')
 );
 
+// Recortamos el borde negro vacío de splash.jpeg y exportamos en 1400px PNG sin compresión para máxima nitidez en TV 4K/1080p y Celular
 runFfmpeg(
   effectiveSplashSrc,
-  'scale=960:540:force_original_aspect_ratio=increase:flags=lanczos,crop=960:540',
+  'crop=iw*0.58:ih*0.50,scale=1400:-2:flags=lanczos',
   path.join(PUBLIC_DIR, 'brand-splash.png')
 );
 
-console.log('✅ Todos los recursos gráficos de SnowTV fueron generados con éxito.');
+console.log('✅ Recursos gráficos HD de SnowTV optimizados a tamaño completo.');

@@ -1813,12 +1813,15 @@ textarea {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 18px;
+  gap: 24px;
+  width: 100%;
   animation: bootFadeIn 0.35s ease-out;
 }
 
 .snow-boot-logo {
-  width: min(440px, 82vw);
+  width: clamp(290px, 54vw, 760px);
+  max-width: 90vw;
+  max-height: 56vh;
   height: auto;
   object-fit: contain;
   user-select: none;
@@ -1826,10 +1829,10 @@ textarea {
 }
 
 .snow-boot-bar {
-  width: min(210px, 56vw);
-  height: 3px;
+  width: clamp(200px, 34vw, 380px);
+  height: 4px;
   border-radius: 999px;
-  background: rgba(0, 229, 255, 0.14);
+  background: rgba(0, 229, 255, 0.16);
   overflow: hidden;
   position: relative;
 }
@@ -1893,6 +1896,14 @@ textarea {
   .desktop-search,
   .hide-mobile {
     display: none !important;
+  }
+
+  .snow-boot-logo {
+    width: 86vw;
+  }
+
+  .snow-boot-bar {
+    width: 62vw;
   }
 
   .netflix-navbar {
