@@ -1,0 +1,15 @@
+services:
+  nexstream-tv:
+    build: .
+    container_name: nexstream-tv
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    volumes:
+      # Reemplazá ./media por la ruta de tus series en el servidor (ej: /mnt/storage/series:/app/media:ro)
+      - ./media:/app/media
+      - ./data:/app/data
+    environment:
+      - PORT=3001
+      - MEDIA_DIR=/app/media
+      - DATA_DIR=/app/data

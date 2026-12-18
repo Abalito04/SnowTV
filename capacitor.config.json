@@ -1,0 +1,13 @@
+{
+  "appId": "com.snowtv.app",
+  "appName": "SnowTV",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#030506"
+  }
+}

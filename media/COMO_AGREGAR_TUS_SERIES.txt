@@ -1,0 +1,29 @@
+CÓMO AGREGAR TUS PROPIAS SERIES EN NEXSTREAM TV
+================================================
+
+Opción 1: Copiar tus carpetas acá mismo (en esta carpeta "media")
+-----------------------------------------------------------------
+Creá una carpeta por cada serie siguiendo este formato:
+
+  media/
+    Breaking Bad/
+      poster.jpg              (Opcional: portada vertical)
+      backdrop.jpg            (Opcional: fondo horizontal panorámico)
+      Temporada 1/
+        S01E01 - Piloto.mp4
+        S01E01 - Piloto.srt   (Opcional: subtítulos con el mismo nombre)
+        S01E02 - El Gato.mp4
+      Temporada 2/
+        S02E01 - Siete Treinta y Siete.mp4
+
+Luego, en la app tocá "Biblioteca / Servidor" -> "Re-escanear Carpetas" y aparecerán automáticamente.
+
+Opción 2: Apuntar a otra carpeta de tu PC o Disco Externo sin mover archivos
+----------------------------------------------------------------------------
+Desde el botón "Biblioteca / Servidor" dentro de la app, podés pegar cualquier ruta de tu PC
+(por ejemplo: D:\Mis Series o C:\Users\TuUsuario\Videos\Series) y se sumará al catálogo al instante.
+
+Opción 3: Cuando pases tus videos a un Servidor / VPS / Cloud
+-------------------------------------------------------------
+- Podés subir toda esta app con Docker (ver docker-compose.yml) montando el disco del servidor en /app/media.
+- O bien podés alojar los videos en otro servidor (Nginx, Cloudflare R2, S3, HLS .m3u8) y agregar las URLs desde "Biblioteca / Servidor -> + Agregar Serie por URL".

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+android/
+.env
+data/
+media/*
+!media/COMO_AGREGAR_TUS_SERIES.txt
+*.apk
+*.log

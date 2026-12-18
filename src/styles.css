@@ -1,0 +1,1964 @@
+:root {
+  --bg-base: #030506;
+  --bg-surface: #070d0f;
+  --bg-elevated: #0c1619;
+  --bg-card: #091113;
+  --border-subtle: rgba(45, 212, 191, 0.14);
+  --border-focus: #00f5d4;
+  --accent-turquoise: #00e5ff;
+  --accent-teal: #14b8a6;
+  --accent-emerald: #10b981;
+  --accent-green-bright: #00e676;
+  --text-primary: #f0fdf9;
+  --text-secondary: #94b8b3;
+  --text-muted: #577874;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  overflow-x: hidden;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Foco de alto contraste para Control Remoto de Smart TV y Teclado */
+[data-tv-focus="true"]:focus-visible {
+  outline: 3px solid #00f5d4 !important;
+  box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.55), 0 12px 32px rgba(0, 0, 0, 0.9) !important;
+  z-index: 30;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+/* Contenedor Principal Puro Estilo Netflix */
+.netflix-app {
+  min-height: 100vh;
+  width: 100%;
+  padding-bottom: 72px;
+  background:
+    radial-gradient(circle at 80% 0%, rgba(0, 229, 255, 0.07), transparent 45%),
+    var(--bg-base);
+}
+
+/* Barra Superior Fija Estilo Netflix (Desktop + Mobile) */
+.netflix-navbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 4%;
+  background: linear-gradient(
+    180deg,
+    rgba(3, 5, 6, 0.94) 0%,
+    rgba(3, 5, 6, 0.6) 68%,
+    transparent 100%
+  );
+  transition: background-color 0.28s ease, backdrop-filter 0.28s ease, border-color 0.28s ease;
+  border-bottom: 1px solid transparent;
+}
+
+.netflix-navbar.scrolled {
+  background: rgba(3, 6, 7, 0.96);
+  backdrop-filter: blur(14px);
+  border-bottom-color: rgba(45, 212, 191, 0.14);
+}
+
+.navbar-main-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+}
+
+.navbar-left {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-width: 0;
+  flex: 1;
+}
+
+.snow-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+.snow-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--accent-turquoise), var(--accent-emerald));
+  color: #021411;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 16px rgba(0, 229, 255, 0.35);
+}
+
+.snow-wordmark {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 900;
+  font-size: 1.48rem;
+  letter-spacing: 0.02em;
+}
+
+.snow-wordmark span {
+  background: linear-gradient(90deg, var(--accent-turquoise), var(--accent-green-bright));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.navbar-links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.navbar-links::-webkit-scrollbar {
+  display: none;
+}
+
+.navbar-link {
+  background: transparent;
+  border: none;
+  color: #c2dad6;
+  font-size: 0.94rem;
+  font-weight: 600;
+  padding: 8px 13px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: color 0.18s ease, background 0.18s ease;
+  white-space: nowrap;
+}
+
+.navbar-link:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.navbar-link.active {
+  color: #00f5d4;
+  font-weight: 800;
+}
+
+.navbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(7, 14, 16, 0.85);
+  border: 1px solid rgba(45, 212, 191, 0.22);
+  padding: 8px 14px;
+  border-radius: 999px;
+  width: 230px;
+  transition: all 0.22s ease;
+}
+
+.search-box:focus-within {
+  width: 290px;
+  border-color: var(--border-focus);
+  background: rgba(5, 11, 13, 0.98);
+  box-shadow: 0 0 0 3px rgba(0, 229, 255, 0.18);
+}
+
+.search-box input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #fff;
+  font-size: 0.88rem;
+  width: 100%;
+}
+
+.clear-search-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.mobile-search-toggle,
+.mobile-nav-pills,
+.mobile-search-bar {
+  display: none;
+}
+
+.pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  border: 1px solid var(--border-subtle);
+  background: rgba(10, 19, 22, 0.88);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.18s ease;
+  white-space: nowrap;
+}
+
+.pill-btn:hover {
+  background: rgba(20, 184, 166, 0.18);
+  border-color: rgba(45, 212, 191, 0.45);
+}
+
+.pill-btn.teal {
+  background: linear-gradient(135deg, var(--accent-turquoise), var(--accent-emerald));
+  border-color: transparent;
+  color: #021411;
+  font-weight: 800;
+}
+
+.icon-btn-ghost {
+  background: rgba(20, 184, 166, 0.08);
+  border: 1px solid transparent;
+  color: var(--text-secondary);
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* Hero Banner Cinematográfico (Sin superposición de indicadores) */
+.hero-banner {
+  position: relative;
+  min-height: 70vh;
+  max-height: 740px;
+  padding: 132px 4% 48px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+
+.hero-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  filter: brightness(0.64) saturate(1.08);
+  opacity: 0;
+  transform: scale(1.05);
+  transition: opacity 0.85s ease-in-out, transform 7.5s ease-out;
+  pointer-events: none;
+}
+
+.hero-backdrop.active {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.hero-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(3, 5, 6, 0.96) 0%,
+      rgba(3, 5, 6, 0.72) 48%,
+      rgba(3, 5, 6, 0.15) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(3, 5, 6, 0.65) 0%,
+      transparent 30%,
+      transparent 60%,
+      rgba(3, 5, 6, 1) 98%
+    );
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+  max-width: 660px;
+  animation: heroFadeUp 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes heroFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 6px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 12px;
+}
+
+.hero-kicker.movie {
+  background: rgba(0, 229, 255, 0.16);
+  border: 1px solid rgba(0, 229, 255, 0.48);
+  color: #67e8f9;
+}
+
+.hero-kicker.series {
+  background: rgba(0, 230, 118, 0.15);
+  border: 1px solid rgba(0, 230, 118, 0.45);
+  color: #6ee7b7;
+}
+
+.hero-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: clamp(1.9rem, 4.5vw, 3.9rem);
+  font-weight: 900;
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+  margin-bottom: 14px;
+  text-shadow: 0 8px 30px rgba(0, 0, 0, 0.9);
+}
+
+.hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.stat-match {
+  color: var(--accent-green-bright);
+}
+
+.stat-badge {
+  padding: 2px 9px;
+  border-radius: 5px;
+  border: 1px solid rgba(45, 212, 191, 0.35);
+  background: rgba(12, 24, 27, 0.78);
+  font-size: 0.76rem;
+  color: #99f6e4;
+}
+
+.hero-synopsis {
+  color: #cbe5e1;
+  font-size: 0.98rem;
+  line-height: 1.5;
+  margin-bottom: 22px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.hero-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.btn-hero-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 13px 26px;
+  border-radius: 8px;
+  border: none;
+  background: linear-gradient(135deg, var(--accent-turquoise), var(--accent-green-bright));
+  color: #021410;
+  font-size: 1rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 8px 26px rgba(0, 230, 118, 0.28);
+  transition: all 0.18s ease;
+}
+
+.btn-hero-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 13px 20px;
+  border-radius: 8px;
+  border: 1px solid rgba(45, 212, 191, 0.28);
+  background: rgba(14, 26, 30, 0.8);
+  backdrop-filter: blur(10px);
+  color: #e6fffa;
+  font-size: 0.96rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.hero-indicators {
+  position: relative;
+  margin-top: 22px;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.hero-dot {
+  height: 6px;
+  width: 20px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  padding: 0;
+  overflow: hidden;
+  position: relative;
+  transition: width 0.3s ease, background 0.3s ease;
+}
+
+.hero-dot.active {
+  width: 44px;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.hero-dot-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--accent-turquoise), var(--accent-green-bright));
+  transform-origin: left center;
+  animation: heroProgress 7s linear forwards;
+}
+
+.hero-dot-fill.paused {
+  animation-play-state: paused;
+}
+
+@keyframes heroProgress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.hero-nav-arrows {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 6px;
+}
+
+.hero-arrow-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(45, 212, 191, 0.32);
+  background: rgba(5, 12, 14, 0.72);
+  color: #e6fffa;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+/* Filas / Carruseles Horizontales */
+.shelves-wrapper {
+  position: relative;
+  z-index: 5;
+}
+
+.shelf-section {
+  padding: 16px 4% 8px;
+}
+
+.shelf-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.shelf-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.32rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.teal-pill {
+  font-family: 'Inter', sans-serif;
+  font-size: 0.68rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: linear-gradient(135deg, var(--accent-turquoise), var(--accent-teal));
+  color: #021518;
+}
+
+.emerald-pill {
+  font-family: 'Inter', sans-serif;
+  font-size: 0.68rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: linear-gradient(135deg, var(--accent-emerald), var(--accent-green-bright));
+  color: #02180e;
+}
+
+.shelf-row {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  padding: 8px 2px 18px;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+
+.shelf-row::-webkit-scrollbar {
+  height: 5px;
+}
+.shelf-row::-webkit-scrollbar-thumb {
+  background: rgba(45, 212, 191, 0.22);
+  border-radius: 999px;
+}
+
+/* Tarjetas diferenciadas: Película (Turquesa) vs Serie (Esmeralda) */
+.media-card {
+  position: relative;
+  flex: 0 0 280px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+  text-align: left;
+  color: var(--text-primary);
+}
+
+.media-card.is-series {
+  border-color: rgba(16, 185, 129, 0.24);
+}
+
+.media-card:hover {
+  transform: scale(1.04);
+  z-index: 10;
+  border-color: rgba(0, 245, 212, 0.6);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.88);
+}
+
+.media-thumb-wrap {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  overflow: hidden;
+  background: #040809;
+}
+
+.media-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.card-play-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(2, 8, 9, 0.42);
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.media-card:hover .card-play-overlay,
+.media-card:focus .card-play-overlay {
+  opacity: 1;
+}
+
+.play-circle {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent-turquoise), var(--accent-green-bright));
+  color: #021410;
+  display: grid;
+  place-items: center;
+}
+
+/* Etiquetas claras para distinguir Película vs Serie */
+.card-badge-top {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  font-size: 0.67rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  backdrop-filter: blur(6px);
+}
+
+.card-badge-top.badge-movie {
+  background: rgba(2, 16, 22, 0.88);
+  border: 1px solid rgba(0, 229, 255, 0.55);
+  color: #67e8f9;
+}
+
+.card-badge-top.badge-series {
+  background: rgba(2, 20, 12, 0.9);
+  border: 1px solid rgba(0, 230, 118, 0.6);
+  color: #6ee7b7;
+}
+
+.card-category-chip {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  background: rgba(3, 7, 8, 0.82);
+  color: #cbd5e1;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.progress-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-turquoise), var(--accent-green-bright));
+}
+
+.media-card-body {
+  padding: 11px 13px 13px;
+}
+
+.media-card-title {
+  font-size: 0.95rem;
+  font-weight: 800;
+  margin-bottom: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.media-card-sub {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Grillas de Películas / Series / Categorías / Mi Lista */
+.grid-container {
+  padding: 100px 4% 32px;
+}
+
+.page-header {
+  margin-bottom: 20px;
+}
+
+.page-header h1 {
+  font-family: 'Outfit', sans-serif;
+  font-size: clamp(1.65rem, 3.5vw, 2.2rem);
+  font-weight: 900;
+  margin-bottom: 5px;
+}
+
+.page-header p {
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+}
+
+.category-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.chip {
+  padding: 7px 15px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-weight: 700;
+  font-size: 0.84rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.chip.active {
+  background: linear-gradient(135deg, var(--accent-turquoise), var(--accent-emerald));
+  border-color: transparent;
+  color: #021411;
+  font-weight: 800;
+}
+
+.media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 18px;
+}
+
+.media-grid .media-card {
+  flex: initial;
+}
+
+/* Modales */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(2, 4, 5, 0.88);
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal-panel {
+  width: min(920px, 100%);
+  max-height: 92vh;
+  overflow-y: auto;
+  background: var(--bg-surface);
+  border: 1px solid rgba(45, 212, 191, 0.22);
+  border-radius: 16px;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.94);
+  position: relative;
+}
+
+.modal-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 10;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(45, 212, 191, 0.3);
+  background: rgba(3, 6, 7, 0.88);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.series-modal-hero {
+  position: relative;
+  min-height: 300px;
+  display: flex;
+  align-items: flex-end;
+  padding: 24px 28px;
+  overflow: hidden;
+}
+
+.series-modal-hero img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.series-modal-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(7, 13, 15, 0.25) 0%, rgba(7, 13, 15, 0.99) 94%);
+}
+
+.series-modal-hero-info {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+}
+
+.series-modal-body {
+  padding: 16px 28px 28px;
+}
+
+.season-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.episode-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.episode-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(20, 184, 166, 0.04);
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+  text-align: left;
+  color: #fff;
+  width: 100%;
+}
+
+.episode-item:hover {
+  background: rgba(20, 184, 166, 0.12);
+  border-color: rgba(0, 245, 212, 0.45);
+}
+
+.ep-number {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #2dd4bf;
+  width: 26px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.ep-thumb-box {
+  position: relative;
+  width: 132px;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: #030506;
+}
+
+.ep-thumb-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ep-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.ep-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 4px;
+}
+
+.ep-title {
+  font-weight: 800;
+  font-size: 0.98rem;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.ep-duration {
+  font-size: 0.78rem;
+  color: #5eead4;
+  font-weight: 700;
+}
+
+.ep-desc {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Ficha técnica limpia para Películas y divisor de secciones */
+.movie-tech-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.movie-tech-card {
+  padding: 12px 14px;
+  border-radius: 11px;
+  background: rgba(20, 184, 166, 0.06);
+  border: 1px solid var(--border-subtle);
+}
+
+.movie-tech-label {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+}
+
+.movie-tech-val {
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: #f0fdf9;
+}
+
+/* Accesos Rápidos Lado a Lado: Sección Películas y Sección Series arriba de todo */
+.hub-split-row {
+  margin: 18px 4% 10px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.hub-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 22px;
+  border-radius: 14px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--text-primary);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.hub-card.movies-hub {
+  background: linear-gradient(135deg, rgba(0, 229, 255, 0.14), rgba(7, 18, 22, 0.92));
+  border: 1px solid rgba(0, 229, 255, 0.38);
+}
+
+.hub-card.series-hub {
+  background: linear-gradient(135deg, rgba(0, 230, 118, 0.14), rgba(7, 20, 15, 0.92));
+  border: 1px solid rgba(0, 230, 118, 0.38);
+}
+
+.hub-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.7);
+}
+
+.hub-card.movies-hub:hover {
+  border-color: #00e5ff;
+}
+
+.hub-card.series-hub:hover {
+  border-color: #00e676;
+}
+
+.hub-card-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.hub-icon-box {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.movies-hub .hub-icon-box {
+  background: rgba(0, 229, 255, 0.18);
+  color: #00e5ff;
+}
+
+.series-hub .hub-icon-box {
+  background: rgba(0, 230, 118, 0.18);
+  color: #00e676;
+}
+
+.hub-card-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.22rem;
+  font-weight: 900;
+  margin-bottom: 2px;
+}
+
+.hub-card-sub {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.hub-card-cta {
+  font-size: 0.82rem;
+  font-weight: 800;
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .hub-split-row {
+    margin: 14px 16px 6px;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .hub-card {
+    padding: 14px 16px;
+  }
+}
+
+/* Reproductor Cinematográfico Adaptable (Celular + PC + Smart TV) */
+.player-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: #000;
+  display: flex;
+}
+
+.player-stage {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+  overflow: hidden;
+}
+
+.player-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
+.player-hud {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.82) 0%,
+    rgba(0, 0, 0, 0.22) 25%,
+    rgba(0, 0, 0, 0.22) 72%,
+    rgba(0, 0, 0, 0.92) 100%
+  );
+  padding: 20px 28px;
+  transition: opacity 0.22s ease;
+}
+
+.player-hud.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.player-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.player-title-block {
+  flex: 1;
+  min-width: 0;
+}
+
+.player-title-block h2 {
+  font-family: 'Outfit', sans-serif;
+  font-size: clamp(1.05rem, 2.5vw, 1.4rem);
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.player-title-block p {
+  font-size: clamp(0.76rem, 1.8vw, 0.88rem);
+  color: #99f6e4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Controles Centrales estilo Netflix Móvil */
+.player-center-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(28px, 7vw, 64px);
+  align-self: center;
+}
+
+.center-play-btn {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 2px solid rgba(0, 245, 212, 0.6);
+  background: rgba(4, 14, 16, 0.78);
+  backdrop-filter: blur(8px);
+  color: #00f5d4;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.7);
+  transition: transform 0.16s ease, background 0.16s ease;
+}
+
+.center-play-btn:hover {
+  transform: scale(1.08);
+  background: rgba(20, 184, 166, 0.3);
+}
+
+.center-skip-btn {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(4, 12, 14, 0.65);
+  backdrop-filter: blur(6px);
+  color: #f0fdf9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.player-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.timeline-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.timeline-slider {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent-turquoise);
+  height: 6px;
+  cursor: pointer;
+}
+
+.time-label {
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+
+.controls-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.controls-right {
+  margin-left: auto;
+}
+
+.ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border-radius: 9px;
+  border: 1px solid rgba(45, 212, 191, 0.25);
+  background: rgba(6, 14, 16, 0.88);
+  color: #f0fdf9;
+  font-weight: 700;
+  font-size: 0.86rem;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ctrl-btn:hover {
+  background: rgba(20, 184, 166, 0.24);
+}
+
+.ctrl-btn.primary {
+  background: linear-gradient(135deg, var(--accent-turquoise), var(--accent-green-bright));
+  border-color: transparent;
+  color: #021410;
+  font-weight: 900;
+}
+
+.icon-only-btn {
+  padding: 9px 11px;
+}
+
+/* Control de Volumen Desplegable */
+.volume-control-wrap {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9px;
+  border: 1px solid rgba(45, 212, 191, 0.25);
+  background: rgba(6, 14, 16, 0.88);
+  transition: all 0.22s ease;
+  overflow: hidden;
+}
+
+.volume-control-wrap:hover,
+.volume-control-wrap:focus-within {
+  border-color: rgba(0, 245, 212, 0.55);
+  background: rgba(8, 20, 23, 0.95);
+}
+
+.volume-mute-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 12px;
+  background: transparent;
+  border: none;
+  color: #f0fdf9;
+  cursor: pointer;
+}
+
+.volume-slider-drawer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 0;
+  opacity: 0;
+  padding-right: 0;
+  overflow: hidden;
+  transition: max-width 0.24s ease, opacity 0.2s ease, padding-right 0.2s ease;
+}
+
+.volume-control-wrap:hover .volume-slider-drawer,
+.volume-control-wrap:focus-within .volume-slider-drawer {
+  max-width: 150px;
+  opacity: 1;
+  padding-right: 12px;
+}
+
+.volume-range {
+  width: 90px;
+  height: 5px;
+  accent-color: var(--accent-turquoise);
+  cursor: pointer;
+}
+
+.volume-pct {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #5eead4;
+  min-width: 32px;
+  text-align: right;
+}
+
+/* Subtítulos Personalizados */
+.custom-subtitle-layer {
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  bottom: 7%;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  text-align: center;
+  transition: bottom 0.22s ease;
+}
+
+.custom-subtitle-layer.hud-open {
+  bottom: 19%;
+}
+
+.custom-subtitle-box {
+  max-width: 92%;
+  padding: 5px 14px;
+  border-radius: 8px;
+  line-height: 1.36;
+  font-weight: 700;
+  white-space: pre-line;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+}
+
+.custom-subtitle-box.bg-box {
+  background: rgba(2, 6, 7, 0.78);
+}
+
+.custom-subtitle-box.bg-outline {
+  background: transparent;
+  text-shadow:
+    -2px -2px 0 #000,
+    2px -2px 0 #000,
+    -2px 2px 0 #000,
+    2px 2px 0 #000;
+}
+
+/* Panel Flotante Audio y Subtítulos / Episodios */
+.av-popover {
+  position: absolute;
+  right: 28px;
+  bottom: 102px;
+  z-index: 35;
+  width: min(640px, calc(100vw - 32px));
+  max-height: 74vh;
+  overflow-y: auto;
+  background: rgba(5, 11, 13, 0.98);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(0, 245, 212, 0.38);
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.95);
+}
+
+.av-popover.ep-popover {
+  width: min(430px, calc(100vw - 32px));
+}
+
+.av-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  font-family: 'Outfit', sans-serif;
+  font-weight: 900;
+  font-size: 1.08rem;
+}
+
+.av-columns {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 18px;
+}
+
+.av-col-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #5eead4;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.av-track-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.av-track-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+}
+
+.av-track-item.selected {
+  background: linear-gradient(90deg, rgba(0, 229, 255, 0.2), rgba(16, 185, 129, 0.18));
+  border-color: var(--accent-turquoise);
+  color: #f0fdf9;
+  font-weight: 800;
+}
+
+.av-upload-btn {
+  margin-top: 8px;
+  justify-content: center;
+  border-style: dashed;
+  border-color: rgba(0, 230, 118, 0.45);
+  color: #34d399;
+}
+
+.av-footer-tools {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.av-tool-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.mini-btn {
+  padding: 5px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(45, 212, 191, 0.25);
+  background: rgba(12, 24, 27, 0.85);
+  color: #e6fffa;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mini-btn.active {
+  background: linear-gradient(135deg, var(--accent-turquoise), var(--accent-emerald));
+  color: #021410;
+  border-color: transparent;
+}
+
+.next-ep-toast {
+  position: absolute;
+  right: 24px;
+  bottom: 108px;
+  z-index: 25;
+  background: rgba(6, 13, 15, 0.96);
+  border: 1px solid rgba(45, 212, 191, 0.35);
+  border-radius: 14px;
+  padding: 16px 18px;
+  width: min(330px, calc(100vw - 32px));
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.9);
+}
+
+/* Formularios Biblioteca / Categorías */
+.lib-tabs {
+  display: flex;
+  overflow-x: auto;
+  gap: 6px;
+  padding: 18px 22px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.lib-tab {
+  padding: 11px 14px;
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  color: var(--text-secondary);
+  font-weight: 800;
+  font-size: 0.88rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.lib-tab.active {
+  color: #5eead4;
+  border-bottom-color: var(--accent-turquoise);
+}
+
+.lib-content {
+  padding: 20px 22px 28px;
+}
+
+.info-box {
+  background: rgba(20, 184, 166, 0.09);
+  border: 1px solid rgba(45, 212, 191, 0.28);
+  border-radius: 14px;
+  padding: 16px 18px;
+  margin-bottom: 18px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.form-field label {
+  font-size: 0.83rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.form-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.form-row-3 {
+  display: grid;
+  grid-template-columns: 1.5fr 0.9fr 1fr;
+  gap: 12px;
+}
+
+.ep-form-grid {
+  display: grid;
+  grid-template-columns: 68px 68px 1.2fr 2fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.input-dark {
+  background: #040809;
+  border: 1px solid rgba(45, 212, 191, 0.22);
+  border-radius: 10px;
+  padding: 10px 13px;
+  color: #fff;
+  font-size: 0.92rem;
+  width: 100%;
+}
+
+.input-dark:focus {
+  outline: none;
+  border-color: var(--accent-turquoise);
+}
+
+.url-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  background: #040809;
+  border: 1px solid rgba(0, 229, 255, 0.32);
+  margin-top: 10px;
+}
+
+.url-code {
+  font-family: monospace;
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: #5eead4;
+  word-break: break-all;
+}
+
+/* Pantalla inicial Conectar Servidor (para la APK instalada en Celu y Android TV) */
+.connect-screen {
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(0, 229, 255, 0.14), transparent 55%),
+    var(--bg-base);
+}
+
+.connect-card {
+  width: min(490px, 100%);
+  background: var(--bg-surface);
+  border: 1px solid rgba(45, 212, 191, 0.28);
+  border-radius: 20px;
+  padding: 34px 30px;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.9);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.connect-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.connect-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.55rem;
+  font-weight: 900;
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.connect-sub {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  text-align: center;
+  margin-bottom: 22px;
+}
+
+.connect-input {
+  font-size: 1.02rem;
+  padding: 13px 15px;
+}
+
+.connect-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  margin-bottom: 12px;
+}
+
+.connect-alert.error {
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+}
+
+.connect-alert.ok {
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(16, 185, 129, 0.5);
+  color: #6ee7b7;
+}
+
+.connect-hint {
+  margin-top: 20px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(20, 184, 166, 0.08);
+  border: 1px solid rgba(45, 212, 191, 0.2);
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  width: 100%;
+}
+
+.spin-icon {
+  animation: spin360 1s linear infinite;
+}
+
+@keyframes spin360 {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Pantallas medianas (notebooks con zoom 125%-150% o ventanas divididas) */
+@media (max-width: 1180px) and (min-width: 921px) {
+  .navbar-left {
+    gap: 14px;
+  }
+  .navbar-link {
+    padding: 7px 10px;
+    font-size: 0.88rem;
+  }
+  .search-box {
+    width: 165px;
+  }
+  .search-box:focus-within {
+    width: 210px;
+  }
+  .hide-mobile {
+    display: none;
+  }
+}
+
+/* =========================================================
+   DISEÑO OPTIMIZADO PARA CELULARES Y VENTANAS ANGOSTAS
+   ========================================================= */
+@media (max-width: 920px) {
+  .desktop-only-nav,
+  .desktop-search,
+  .hide-mobile {
+    display: none !important;
+  }
+
+  .netflix-navbar {
+    padding: 10px 14px 8px;
+    background: rgba(3, 6, 7, 0.94);
+    backdrop-filter: blur(12px);
+  }
+
+  .snow-wordmark {
+    font-size: 1.28rem;
+  }
+
+  .snow-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  .mobile-search-toggle {
+    display: inline-flex;
+  }
+
+  .pill-btn {
+    padding: 8px 11px;
+  }
+
+  .mobile-search-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    background: #050c0e;
+    border: 1px solid rgba(0, 245, 212, 0.4);
+  }
+
+  .mobile-search-bar input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: #fff;
+    font-size: 0.92rem;
+  }
+
+  .mobile-nav-pills {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    margin-top: 10px;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .mobile-nav-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mobile-nav-pill {
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(45, 212, 191, 0.2);
+    background: rgba(10, 20, 23, 0.85);
+    color: #b5d6d1;
+    font-size: 0.82rem;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .mobile-nav-pill.active {
+    background: linear-gradient(135deg, var(--accent-turquoise), var(--accent-emerald));
+    border-color: transparent;
+    color: #021411;
+    font-weight: 800;
+  }
+
+  .hero-banner {
+    min-height: auto;
+    padding: 126px 16px 28px;
+    margin-bottom: 0;
+  }
+
+  .hero-buttons {
+    gap: 9px;
+  }
+
+  .btn-hero-play,
+  .btn-hero-secondary {
+    padding: 11px 16px;
+    font-size: 0.9rem;
+  }
+
+  .hero-indicators {
+    margin-top: 18px;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .section-divider-banner {
+    margin: 18px 16px 4px;
+  }
+
+  .episode-item {
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .ep-number {
+    display: none;
+  }
+
+  .ep-thumb-box {
+    width: 112px;
+  }
+
+  .shelf-section {
+    padding: 12px 16px 6px;
+  }
+
+  .shelf-title {
+    font-size: 1.15rem;
+  }
+
+  .media-card {
+    flex: 0 0 225px;
+  }
+
+  .grid-container {
+    padding: 116px 16px 28px;
+  }
+
+  .media-grid {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 12px;
+  }
+
+  /* Modales en Celular */
+  .modal-backdrop {
+    padding: 0;
+    align-items: flex-end;
+  }
+
+  .modal-panel {
+    width: 100%;
+    max-height: 93vh;
+    border-radius: 18px 18px 0 0;
+  }
+
+  .series-modal-hero {
+    min-height: 240px;
+    padding: 18px 18px;
+  }
+
+  .series-modal-body {
+    padding: 14px 18px 26px;
+  }
+
+  .ep-thumb-box {
+    width: 105px;
+  }
+
+  .form-row-2,
+  .form-row-3,
+  .ep-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Reproductor en Celular: Cero botones cortados */
+  .player-hud {
+    padding: 14px 14px 18px;
+  }
+
+  .hide-mobile-player,
+  .hide-xs {
+    display: none !important;
+  }
+
+  .player-back-btn {
+    padding: 9px 11px;
+  }
+
+  .ctrl-btn {
+    padding: 8px 11px;
+    font-size: 0.8rem;
+    gap: 5px;
+  }
+
+  .av-popover,
+  .av-popover.ep-popover {
+    left: 10px;
+    right: 10px;
+    bottom: 12px;
+    width: auto;
+    max-height: 78vh;
+    padding: 16px;
+  }
+
+  .av-columns {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+}

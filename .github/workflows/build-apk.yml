@@ -1,0 +1,54 @@
+name: Compilar SnowTV APK (Celular + Android TV)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar código del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Configurar Java 21 (para compilar Android)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Instalar dependencias del proyecto
+        run: npm install
+
+      - name: Compilar interfaz web de SnowTV
+        run: npm run build
+
+      - name: Generar proyecto Android + soporte Android TV
+        run: |
+          npx cap add android
+          node scripts/configure-android-tv.mjs
+          npx cap sync android
+
+      - name: Compilar archivo SnowTV.apk
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Renombrar APK final
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk SnowTV-Celular-y-TV.apk
+
+      - name: Subir APK listo para descargar
+        uses: actions/upload-artifact@v4
+        with:
+          name: SnowTV-APK
+          path: SnowTV-Celular-y-TV.apk
+          retention-days: 30
