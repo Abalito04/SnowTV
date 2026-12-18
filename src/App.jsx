@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Play,
   Info,
@@ -18,6 +18,31 @@ import VideoPlayer from './components/VideoPlayer.jsx';
 import ConnectServerScreen from './components/ConnectServerScreen.jsx';
 import { useSpatialNav } from './hooks/useSpatialNav.js';
 import { apiUrl, getServerUrl, isNativeApp } from './utils/api.js';
+
+const VIEW_TO_PATH = {
+  home: '/',
+  movies: '/peliculas',
+  series: '/series',
+  explore: '/categorias',
+  mylist: '/mi-lista'
+};
+
+const PATH_TO_VIEW = {
+  '/': 'home',
+  '/peliculas': 'movies',
+  '/series': 'series',
+  '/categorias': 'explore',
+  '/mi-lista': 'mylist'
+};
+
+function slugifyTitle(text) {
+  return (text || 'titulo')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'titulo';
+}
 
 export default function App() {
   const [series, setSeries] = useState([]);
@@ -57,6 +82,64 @@ export default function App() {
   const [activePlayer, setActivePlayer] = useState(null);
   const [heroIndex, setHeroIndex] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
+  const syncingFromPopstateRef = useRef(false);
+  const initialRouteAppliedRef = useRef(false);
+
+  const applyRouteFromUrl = (catalogList) => {
+    const pathname = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+    syncingFromPopstateRef.current = true;
+
+    if (PATH_TO_VIEW[pathname]) {
+      setActivePlayer(null);
+      setDetailSeriesId(null);
+      setActiveView(PATH_TO_VIEW[pathname]);
+      setTimeout(() => {
+        syncingFromPopstateRef.current = false;
+      }, 0);
+      return;
+    }
+
+    // Ruta /ver/<slug>/<epId> -> abre directo el reproductor en esa peli o capítulo
+    const watchMatch = pathname.match(/^\/ver\/[^/]+\/([^/]+)$/);
+    if (watchMatch) {
+      const targetEpId = decodeURIComponent(watchMatch[1]);
+      for (const s of catalogList) {
+        for (const season of s.seasons || []) {
+          const foundEp = (season.episodes || []).find((e) => e.id === targetEpId);
+          if (foundEp) {
+            setDetailSeriesId(null);
+            setActivePlayer({ seriesId: s.id, episode: foundEp, forceZero: false });
+            setTimeout(() => {
+              syncingFromPopstateRef.current = false;
+            }, 0);
+            return;
+          }
+        }
+      }
+    }
+
+    // Ruta /titulo/<slug>/<seriesId> -> abre directo la ficha de esa película o serie
+    const titleMatch = pathname.match(/^\/titulo\/[^/]+\/([^/]+)$/);
+    if (titleMatch) {
+      const targetId = decodeURIComponent(titleMatch[1]);
+      const found = catalogList.find((s) => s.id === targetId);
+      if (found) {
+        setActivePlayer(null);
+        setDetailSeriesId(found.id);
+        setTimeout(() => {
+          syncingFromPopstateRef.current = false;
+        }, 0);
+        return;
+      }
+    }
+
+    setActivePlayer(null);
+    setDetailSeriesId(null);
+    setActiveView('home');
+    setTimeout(() => {
+      syncingFromPopstateRef.current = false;
+    }, 0);
+  };
 
   const loadCatalogFromServer = () => {
     setLoading(true);
@@ -67,9 +150,14 @@ export default function App() {
         return r.json();
       })
       .then((data) => {
-        setSeries(data.series || []);
+        const loaded = data.series || [];
+        setSeries(loaded);
         setSettings(data.settings || {});
         setNeedsServerSetup(false);
+        if (!initialRouteAppliedRef.current) {
+          initialRouteAppliedRef.current = true;
+          applyRouteFromUrl(loaded);
+        }
       })
       .catch(() => {
         if (isNativeApp() || getServerUrl()) {
@@ -81,6 +169,45 @@ export default function App() {
       })
       .finally(() => setLoading(false));
   };
+
+  // Escuchar botón Atrás / Adelante del navegador y del celular
+  useEffect(() => {
+    const onPopState = () => {
+      if (series.length > 0) {
+        applyRouteFromUrl(series);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [series]);
+
+  // Sincronizar URL del navegador y título de pestaña con la película, serie o vista activa
+  useEffect(() => {
+    if (!initialRouteAppliedRef.current || syncingFromPopstateRef.current) return;
+
+    let nextPath = VIEW_TO_PATH[activeView] || '/';
+    let nextDocTitle = 'SnowTV';
+
+    if (activePlayer) {
+      const playingItem = series.find((s) => s.id === activePlayer.seriesId);
+      const slug = slugifyTitle(playingItem?.title || activePlayer.episode?.title);
+      nextPath = `/ver/${slug}/${encodeURIComponent(activePlayer.episode.id)}`;
+      nextDocTitle = playingItem ? `${playingItem.title} — SnowTV` : 'SnowTV';
+    } else if (detailSeriesId) {
+      const detailItem = series.find((s) => s.id === detailSeriesId);
+      const slug = slugifyTitle(detailItem?.title);
+      nextPath = `/titulo/${slug}/${encodeURIComponent(detailSeriesId)}`;
+      nextDocTitle = detailItem ? `${detailItem.title} — SnowTV` : 'SnowTV';
+    } else if (activeView !== 'home') {
+      const labels = { movies: 'Películas', series: 'Series', explore: 'Categorías', mylist: 'Mi Lista' };
+      nextDocTitle = `${labels[activeView] || 'Inicio'} — SnowTV`;
+    }
+
+    document.title = nextDocTitle;
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState({}, '', nextPath);
+    }
+  }, [activeView, detailSeriesId, activePlayer, series]);
 
   useEffect(() => {
     if (needsServerSetup) {
