@@ -553,16 +553,15 @@ export default function App() {
         onMouseEnter={() => setHeroPaused(true)}
         onMouseLeave={() => setHeroPaused(false)}
       >
-        {heroPool.map((item, idx) => (
-          <img
-            key={item.id}
-            src={apiUrl(item.backdrop || item.poster)}
-            alt={item.title}
-            className={`hero-backdrop ${idx === safeHeroIdx ? 'active' : ''}`}
-          />
-        ))}
+        <img
+          key={heroSeries.id}
+          src={apiUrl(heroSeries.backdrop || heroSeries.poster)}
+          alt={heroSeries.title}
+          className="hero-backdrop active"
+          decoding="async"
+        />
         <div className="hero-vignette" />
-        <div key={heroSeries.id} className="hero-content">
+        <div key={`content-${heroSeries.id}`} className="hero-content">
           <div className={`hero-kicker ${heroIsMovie ? 'movie' : 'series'}`}>
             {heroIsMovie ? <Film size={13} /> : <Tv2 size={13} />}
             {heroIsMovie ? 'PELÍCULA' : 'SERIE'}
@@ -587,6 +586,7 @@ export default function App() {
             <button
               type="button"
               data-tv-focus="true"
+              data-tv-autofocus="true"
               className="btn-hero-play"
               onFocus={() => setHeroPaused(true)}
               onBlur={() => setHeroPaused(false)}
@@ -623,7 +623,7 @@ export default function App() {
             </button>
           </div>
 
-          {/* Indicadores DEBAJO de los botones: jamás se pisan en ninguna pantalla */}
+          {/* Indicadores DEBAJO de los botones (clicables con mouse/táctil, sin trabar la bajada con control remoto de TV) */}
           {heroPool.length > 1 && (
             <div className="hero-indicators">
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 7 }}>
@@ -631,7 +631,7 @@ export default function App() {
                   <button
                     key={`dot-${item.id}`}
                     type="button"
-                    data-tv-focus="true"
+                    tabIndex={-1}
                     className={`hero-dot ${idx === safeHeroIdx ? 'active' : ''}`}
                     onClick={() => setHeroIndex(idx)}
                     title={item.title}
@@ -649,7 +649,7 @@ export default function App() {
               <div className="hero-nav-arrows">
                 <button
                   type="button"
-                  data-tv-focus="true"
+                  tabIndex={-1}
                   className="hero-arrow-btn"
                   onClick={() =>
                     setHeroIndex((prev) => (prev - 1 + heroPool.length) % heroPool.length)
@@ -660,7 +660,7 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  data-tv-focus="true"
+                  tabIndex={-1}
                   className="hero-arrow-btn"
                   onClick={() => setHeroIndex((prev) => (prev + 1) % heroPool.length)}
                   title="Siguiente"

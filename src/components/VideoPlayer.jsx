@@ -22,7 +22,7 @@ import {
   Cast,
   Loader2
 } from 'lucide-react';
-import { useSpatialNav } from '../hooks/useSpatialNav.js';
+import { useSpatialNav, focusDefaultInScope } from '../hooks/useSpatialNav.js';
 import { apiUrl } from '../utils/api.js';
 
 function formatTime(sec) {
@@ -133,6 +133,8 @@ export default function VideoPlayer({
   const [buffering, setBuffering] = useState(true);
   const [isCasting, setIsCasting] = useState(false);
   const [castNotice, setCastNotice] = useState('');
+  const [castMenuOpen, setCastMenuOpen] = useState(false);
+  const [copiedCastUrl, setCopiedCastUrl] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [volume, setVolume] = useState(() => {
     const saved = parseFloat(localStorage.getItem('nx_volume'));
@@ -164,10 +166,6 @@ export default function VideoPlayer({
   const [subSize, setSubSize] = useState(() => localStorage.getItem('nx_sub_size') || 'large');
   const [subColor, setSubColor] = useState(() => localStorage.getItem('nx_sub_color') || 'white');
   const [subBgStyle, setSubBgStyle] = useState(() => localStorage.getItem('nx_sub_bg') || 'bg-box');
-
-  useSpatialNav({
-    disabled: !hudVisible && !avMenuOpen && !epMenuOpen
-  });
 
   const isMovie = series.mediaType === 'movie' || episode.isMovie;
   const flatEpisodes = series.seasons.flatMap((s) => s.episodes);
@@ -541,48 +539,133 @@ export default function VideoPlayer({
   };
 
   useEffect(() => {
-    const onKey = (e) => {
+    requestAnimationFrame(() => {
+      focusDefaultInScope();
+    });
+  }, []);
+
+  useSpatialNav({
+    onBack: () => {
+      if (avMenuOpen) {
+        setAvMenuOpen(false);
+        return true;
+      }
+      if (epMenuOpen) {
+        setEpMenuOpen(false);
+        return true;
+      }
+      if (castMenuOpen) {
+        setCastMenuOpen(false);
+        return true;
+      }
+      onClose();
+      return true;
+    },
+    customKeyHandler: (e) => {
+      const isBack =
+        e.key === 'Escape' ||
+        e.key === 'GoBack' ||
+        e.key === 'BrowserBack' ||
+        e.keyCode === 4 ||
+        e.key === 'Backspace';
+
+      if (isBack) return false;
+
+      // Teclas multimedia dedicadas del control remoto de Smart TV
+      if (
+        e.key === 'MediaPlayPause' ||
+        e.key === 'MediaPlay' ||
+        e.key === 'MediaPause' ||
+        e.keyCode === 179 ||
+        e.keyCode === 85
+      ) {
+        e.preventDefault();
+        showHudTemporarily();
+        togglePlay();
+        return true;
+      }
+      if (e.key === 'MediaFastForward' || e.keyCode === 90) {
+        e.preventDefault();
+        seekToTime(currentTime + 15);
+        return true;
+      }
+      if (e.key === 'MediaRewind' || e.keyCode === 89) {
+        e.preventDefault();
+        seekToTime(currentTime - 15);
+        return true;
+      }
+
+      const anyOverlayOpen = avMenuOpen || epMenuOpen || castMenuOpen;
+
+      // Si los controles estaban ocultos mirando la película:
+      // Izquierda/Derecha adelanta/retrocede directo; OK o Arriba/Abajo despierta los controles y enfoca Pausa
+      if (!hudVisible && !anyOverlayOpen) {
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          seekToTime(currentTime - 10);
+          requestAnimationFrame(() => focusDefaultInScope());
+          return true;
+        }
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          seekToTime(currentTime + 10);
+          requestAnimationFrame(() => focusDefaultInScope());
+          return true;
+        }
+        if (
+          e.key === 'ArrowUp' ||
+          e.key === 'ArrowDown' ||
+          e.key === 'Enter' ||
+          e.key === ' ' ||
+          e.key === 'Select' ||
+          e.keyCode === 23
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          showHudTemporarily();
+          requestAnimationFrame(() => focusDefaultInScope());
+          return true;
+        }
+      }
+
       showHudTemporarily();
 
-      if (e.key === 'Escape' || e.key === 'Backspace') {
-        e.preventDefault();
-        if (avMenuOpen) {
-          setAvMenuOpen(false);
-          return;
+      // Si el foco está en la barra de tiempo del reproductor, Izquierda/Derecha adelanta o retrocede 10s
+      if (document.activeElement?.classList?.contains('timeline-slider')) {
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          seekToTime(currentTime - 10);
+          return true;
         }
-        if (epMenuOpen) {
-          setEpMenuOpen(false);
-          return;
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          seekToTime(currentTime + 10);
+          return true;
         }
-        onClose();
-        return;
       }
 
       const activeTag = document.activeElement?.tagName;
       const onInteractive = activeTag === 'BUTTON' || activeTag === 'INPUT';
 
-      if (e.key === ' ' || (e.key === 'Enter' && !onInteractive)) {
+      if (e.key === ' ' && !onInteractive) {
         e.preventDefault();
         togglePlay();
-      } else if (e.key === 'ArrowLeft' && !onInteractive && !avMenuOpen && !epMenuOpen) {
-        e.preventDefault();
-        seekToTime(currentTime - 10);
-      } else if (e.key === 'ArrowRight' && !onInteractive && !avMenuOpen && !epMenuOpen) {
-        e.preventDefault();
-        seekToTime(currentTime + 10);
-      } else if (e.key.toLowerCase() === 'f') {
-        toggleFullscreen();
-      } else if (e.key.toLowerCase() === 'm') {
-        toggleMute();
-      } else if (e.key.toLowerCase() === 's' || e.key.toLowerCase() === 'a') {
-        setEpMenuOpen(false);
-        setAvMenuOpen((prev) => !prev);
+        return true;
       }
-    };
+      if (!onInteractive) {
+        if (e.key.toLowerCase() === 'f') {
+          toggleFullscreen();
+          return true;
+        }
+        if (e.key.toLowerCase() === 'm') {
+          toggleMute();
+          return true;
+        }
+      }
 
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [playing, muted, currentTime, duration, useRemux, avMenuOpen, epMenuOpen]);
+      return false;
+    }
+  });
 
   const togglePlay = () => {
     const video = videoRef.current;
@@ -609,6 +692,45 @@ export default function VideoPlayer({
     }
   };
 
+  const getAbsoluteStreamUrl = () => {
+    const raw = apiUrl(episode.streamUrl || '');
+    if (/^https?:\/\//i.test(raw)) return raw;
+    return `${window.location.origin}${raw.startsWith('/') ? '' : '/'}${raw}`;
+  };
+
+  const openAndroidVideoIntent = () => {
+    const fullStreamUrl = getAbsoluteStreamUrl();
+    const scheme = fullStreamUrl.startsWith('https://') ? 'https' : 'http';
+    const stripped = fullStreamUrl.replace(/^https?:\/\//i, '');
+    const titleParam = encodeURIComponent(series.title || episode.title || 'SnowTV');
+    videoRef.current?.pause();
+    setPlaying(false);
+    setCastMenuOpen(false);
+    window.location.href = `intent://${stripped}#Intent;scheme=${scheme};action=android.intent.action.VIEW;type=video/mp4;S.title=${titleParam};end`;
+  };
+
+  const openInChromeForCast = () => {
+    const pageUrl = window.location.href;
+    const scheme = pageUrl.startsWith('https://') ? 'https' : 'http';
+    const stripped = pageUrl.replace(/^https?:\/\//i, '');
+    videoRef.current?.pause();
+    setPlaying(false);
+    setCastMenuOpen(false);
+    window.location.href = `intent://${stripped}#Intent;scheme=${scheme};action=android.intent.action.VIEW;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(pageUrl)};end`;
+  };
+
+  const copyStreamUrlForCast = async () => {
+    const fullStreamUrl = getAbsoluteStreamUrl();
+    try {
+      await navigator.clipboard.writeText(fullStreamUrl);
+      setCopiedCastUrl(true);
+      setTimeout(() => setCopiedCastUrl(false), 2500);
+    } catch {
+      setCastNotice(fullStreamUrl);
+      setTimeout(() => setCastNotice(''), 5000);
+    }
+  };
+
   const handleCastToTv = async () => {
     const video = videoRef.current;
     setCastNotice('');
@@ -625,6 +747,7 @@ export default function VideoPlayer({
           setTimeout(() => setCastNotice(''), 4500);
           return;
         }
+        // Si tira NotSupportedError (típico de Android WebView dentro de la APK), abrimos el menú de opciones directas
       }
     }
 
@@ -634,11 +757,10 @@ export default function VideoPlayer({
       return;
     }
 
-    // 3. Fallback (por ej. dentro de WebView Android donde el sistema maneja Cast desde el menú rápido o Chrome)
-    setCastNotice(
-      'Para Chromecast directo desde el celu, abrí este link en Chrome/Brave o usá "Transmitir" en la barra de Android.'
-    );
-    setTimeout(() => setCastNotice(''), 5500);
+    // 3. Dentro de la APK Android (WebView): abrir panel directo con envío a App de TV / Chrome
+    setAvMenuOpen(false);
+    setEpMenuOpen(false);
+    setCastMenuOpen((prev) => !prev);
   };
 
   // Escuchar cambios de estado de transmisión (Chromecast / Remote Playback)
@@ -795,9 +917,10 @@ export default function VideoPlayer({
 
   // En pantallas táctiles tocar el fondo muestra u oculta los controles (como Netflix móvil) sin pausar por error
   const handleStageTap = () => {
-    if (avMenuOpen || epMenuOpen) {
+    if (avMenuOpen || epMenuOpen || castMenuOpen) {
       setAvMenuOpen(false);
       setEpMenuOpen(false);
+      setCastMenuOpen(false);
       return;
     }
     if (!hudVisible) {
@@ -887,6 +1010,54 @@ export default function VideoPlayer({
               }}
             >
               {activeCueText}
+            </div>
+          </div>
+        )}
+
+        {castMenuOpen && (
+          <div className="av-popover ep-popover" onClick={(e) => e.stopPropagation()}>
+            <div className="av-popover-header">
+              <span>Transmitir a tu TV</span>
+              <button
+                type="button"
+                data-tv-focus="true"
+                className="icon-btn-ghost"
+                onClick={() => setCastMenuOpen(false)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <p style={{ fontSize: '0.82rem', color: '#94b8b3', marginBottom: 12, lineHeight: 1.45 }}>
+              Android bloquea Chromecast dentro de apps WebView. Elegí cómo enviarlo a tu TV en 1 toque:
+            </p>
+            <div className="av-track-list">
+              <button
+                type="button"
+                data-tv-focus="true"
+                className="av-track-item selected"
+                onClick={openInChromeForCast}
+              >
+                <span>Abrir esta película en Chrome (Chromecast)</span>
+                <Cast size={16} color="#00f5d4" />
+              </button>
+              <button
+                type="button"
+                data-tv-focus="true"
+                className="av-track-item"
+                onClick={openAndroidVideoIntent}
+              >
+                <span>Enviar a App de TV (Web Video Caster / VLC)</span>
+                <Cast size={16} color="#00e5ff" />
+              </button>
+              <button
+                type="button"
+                data-tv-focus="true"
+                className="av-track-item"
+                onClick={copyStreamUrlForCast}
+              >
+                <span>{copiedCastUrl ? '¡Enlace copiado!' : 'Copiar enlace directo del video'}</span>
+                {copiedCastUrl && <Check size={16} color="#00e676" />}
+              </button>
             </div>
           </div>
         )}
@@ -1236,7 +1407,7 @@ export default function VideoPlayer({
 
         {/* HUD COMPLETO ESTILO NETFLIX (Adaptado a Celular, PC y Smart TV) */}
         <div
-          className={`player-hud ${hudVisible || avMenuOpen || epMenuOpen ? '' : 'hidden'}`}
+          className={`player-hud ${hudVisible || avMenuOpen || epMenuOpen || castMenuOpen ? '' : 'hidden'}`}
         >
           {/* Barra Superior */}
           <div className="player-topbar" onClick={(e) => e.stopPropagation()}>
@@ -1287,7 +1458,7 @@ export default function VideoPlayer({
             </div>
           </div>
 
-          {/* Controles Centrales Táctiles estilo Netflix Móvil */}
+          {/* Controles Centrales Táctiles estilo Netflix Móvil (ocultos en PC/Smart TV para no duplicar foco) */}
           <div className="player-center-controls" onClick={(e) => e.stopPropagation()}>
             <button
               type="button"
@@ -1332,6 +1503,7 @@ export default function VideoPlayer({
               <span className="time-label">{formatTime(currentTime)}</span>
               <input
                 type="range"
+                data-tv-focus="true"
                 min={0}
                 max={duration || 100}
                 step={1}
@@ -1347,6 +1519,7 @@ export default function VideoPlayer({
                 <button
                   type="button"
                   data-tv-focus="true"
+                  data-tv-autofocus="true"
                   className="ctrl-btn primary hide-mobile-player"
                   onClick={togglePlay}
                 >

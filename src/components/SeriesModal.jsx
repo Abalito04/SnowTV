@@ -146,6 +146,7 @@ export default function SeriesModal({
                 <button
                   type="button"
                   data-tv-focus="true"
+                  data-tv-autofocus="true"
                   className="btn-hero-play"
                   onClick={() => onPlayEpisode(series, resumeTarget, false)}
                 >

@@ -31,11 +31,42 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Foco de alto contraste para Control Remoto de Smart TV y Teclado */
-[data-tv-focus="true"]:focus-visible {
+/* Foco instantáneo de alto contraste y 60 FPS para Control Remoto de Smart TV y Teclado */
+[data-tv-focus="true"]:focus {
   outline: 3px solid #00f5d4 !important;
-  box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.55), 0 12px 32px rgba(0, 0, 0, 0.9) !important;
+  outline-offset: 2px;
   z-index: 30;
+}
+
+.media-card[data-tv-focus="true"]:focus {
+  transform: scale(1.04);
+  border-color: #00f5d4;
+}
+
+.btn-hero-play[data-tv-focus="true"]:focus,
+.btn-hero-secondary[data-tv-focus="true"]:focus,
+.ctrl-btn[data-tv-focus="true"]:focus,
+.episode-item[data-tv-focus="true"]:focus,
+.av-track-item[data-tv-focus="true"]:focus {
+  outline: 3px solid #ffffff !important;
+  outline-offset: 2px;
+  background-color: rgba(0, 245, 212, 0.24);
+}
+
+.btn-hero-play[data-tv-focus="true"]:focus,
+.ctrl-btn.primary[data-tv-focus="true"]:focus {
+  background: linear-gradient(135deg, #5ffbf1, #00ff88);
+  color: #01110d;
+}
+
+/* En PC con mouse: ocultar el anillo tras hacer clic con el ratón (se mantiene al usar flechas) */
+@media (hover: hover) and (pointer: fine) {
+  [data-tv-focus="true"]:focus:not(:focus-visible) {
+    outline: none !important;
+  }
+  .media-card[data-tv-focus="true"]:focus:not(:focus-visible) {
+    transform: none;
+  }
 }
 
 button,
@@ -76,9 +107,8 @@ textarea {
 }
 
 .netflix-navbar.scrolled {
-  background: rgba(3, 6, 7, 0.96);
-  backdrop-filter: blur(14px);
-  border-bottom-color: rgba(45, 212, 191, 0.14);
+  background: rgba(3, 6, 7, 0.97);
+  border-bottom-color: rgba(45, 212, 191, 0.16);
 }
 
 .navbar-main-row {
@@ -290,16 +320,12 @@ textarea {
   height: 100%;
   object-fit: cover;
   object-position: center 22%;
-  filter: brightness(0.64) saturate(1.08);
   opacity: 0;
-  transform: scale(1.05);
-  transition: opacity 0.85s ease-in-out, transform 7.5s ease-out;
   pointer-events: none;
 }
 
 .hero-backdrop.active {
   opacity: 1;
-  transform: scale(1);
 }
 
 .hero-vignette {
@@ -308,15 +334,15 @@ textarea {
   background:
     linear-gradient(
       90deg,
-      rgba(3, 5, 6, 0.96) 0%,
-      rgba(3, 5, 6, 0.72) 48%,
-      rgba(3, 5, 6, 0.15) 100%
+      rgba(3, 5, 6, 0.97) 0%,
+      rgba(3, 5, 6, 0.78) 48%,
+      rgba(3, 5, 6, 0.34) 100%
     ),
     linear-gradient(
       180deg,
-      rgba(3, 5, 6, 0.65) 0%,
-      transparent 30%,
-      transparent 60%,
+      rgba(3, 5, 6, 0.72) 0%,
+      rgba(3, 5, 6, 0.18) 32%,
+      rgba(3, 5, 6, 0.24) 60%,
       rgba(3, 5, 6, 1) 98%
     );
 }
@@ -438,14 +464,13 @@ textarea {
   gap: 9px;
   padding: 13px 20px;
   border-radius: 8px;
-  border: 1px solid rgba(45, 212, 191, 0.28);
-  background: rgba(14, 26, 30, 0.8);
-  backdrop-filter: blur(10px);
+  border: 1px solid rgba(45, 212, 191, 0.34);
+  background: rgba(11, 22, 26, 0.94);
   color: #e6fffa;
   font-size: 0.96rem;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .hero-indicators {
@@ -570,8 +595,7 @@ textarea {
   display: flex;
   gap: 14px;
   overflow-x: auto;
-  padding: 8px 2px 18px;
-  scroll-behavior: smooth;
+  padding: 10px 6px 18px;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -592,7 +616,7 @@ textarea {
   border: 1px solid var(--border-subtle);
   overflow: hidden;
   cursor: pointer;
-  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+  transition: transform 0.14s ease, border-color 0.14s ease;
   text-align: left;
   color: var(--text-primary);
 }
@@ -670,7 +694,6 @@ textarea {
   font-weight: 900;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  backdrop-filter: blur(6px);
 }
 
 .card-badge-top.badge-movie {
@@ -796,8 +819,7 @@ textarea {
   position: fixed;
   inset: 0;
   z-index: 90;
-  background: rgba(2, 4, 5, 0.88);
-  backdrop-filter: blur(10px);
+  background: rgba(2, 4, 5, 0.93);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1210,9 +1232,9 @@ textarea {
   text-overflow: ellipsis;
 }
 
-/* Controles Centrales estilo Netflix Móvil */
+/* Controles Centrales estilo Netflix Móvil (solo en pantallas táctiles/móviles, ocultos en Smart TV y PC) */
 .player-center-controls {
-  display: flex;
+  display: none;
   align-items: center;
   justify-content: center;
   gap: clamp(28px, 7vw, 64px);
@@ -1224,19 +1246,11 @@ textarea {
   height: 72px;
   border-radius: 50%;
   border: 2px solid rgba(0, 245, 212, 0.6);
-  background: rgba(4, 14, 16, 0.78);
-  backdrop-filter: blur(8px);
+  background: rgba(4, 14, 16, 0.9);
   color: #00f5d4;
   display: grid;
   place-items: center;
   cursor: pointer;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.7);
-  transition: transform 0.16s ease, background 0.16s ease;
-}
-
-.center-play-btn:hover {
-  transform: scale(1.08);
-  background: rgba(20, 184, 166, 0.3);
 }
 
 .center-skip-btn {
@@ -1244,9 +1258,8 @@ textarea {
   width: 54px;
   height: 54px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(4, 12, 14, 0.65);
-  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(4, 12, 14, 0.85);
   color: #f0fdf9;
   display: flex;
   flex-direction: column;
@@ -1450,11 +1463,10 @@ textarea {
   max-height: 74vh;
   overflow-y: auto;
   background: rgba(5, 11, 13, 0.98);
-  backdrop-filter: blur(18px);
-  border: 1px solid rgba(0, 245, 212, 0.38);
+  border: 1px solid rgba(0, 245, 212, 0.42);
   border-radius: 16px;
   padding: 18px 20px;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.95);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.92);
 }
 
 .av-popover.ep-popover {
@@ -1785,8 +1797,8 @@ textarea {
   }
 }
 
-/* Pantallas medianas (notebooks con zoom 125%-150% o ventanas divididas) */
-@media (max-width: 1180px) and (min-width: 921px) {
+/* Pantallas medianas y Smart TVs con escalado 720p/1080p (ej. 853x480 o 960x540 CSS px) */
+@media (max-width: 1180px) and (min-width: 721px) {
   .navbar-left {
     gap: 14px;
   }
@@ -1806,9 +1818,10 @@ textarea {
 }
 
 /* =========================================================
-   DISEÑO OPTIMIZADO PARA CELULARES Y VENTANAS ANGOSTAS
+   DISEÑO OPTIMIZADO EXCLUSIVAMENTE PARA CELULARES (TÁCTIL) Y VENTANAS MUY ANGOSTAS
+   (No afecta a Smart TVs de 853px/960px que no son táctiles)
    ========================================================= */
-@media (max-width: 920px) {
+@media (max-width: 720px), (max-width: 930px) and (hover: none) and (pointer: coarse) {
   .desktop-only-nav,
   .desktop-search,
   .hide-mobile {
@@ -1817,8 +1830,7 @@ textarea {
 
   .netflix-navbar {
     padding: 10px 14px 8px;
-    background: rgba(3, 6, 7, 0.94);
-    backdrop-filter: blur(12px);
+    background: rgba(3, 6, 7, 0.96);
   }
 
   .snow-wordmark {
@@ -1988,7 +2000,11 @@ textarea {
     grid-template-columns: 1fr;
   }
 
-  /* Reproductor en Celular: Cero botones cortados */
+  /* Reproductor en Celular: Mostrar controles táctiles centrales y evitar botones cortados */
+  .player-center-controls {
+    display: flex;
+  }
+
   .player-hud {
     padding: 14px 14px 18px;
   }
