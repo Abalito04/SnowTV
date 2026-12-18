@@ -483,16 +483,6 @@ export default function App() {
     return data;
   };
 
-  const handleUpdateSeriesMeta = async (id, payload) => {
-    const res = await fetch(apiUrl(`/api/series/${id}`), {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    const data = await res.json();
-    if (data.series) setSeries(data.series);
-  };
-
   const handleDeleteCustomSeries = async (id) => {
     const res = await fetch(apiUrl(`/api/series/${id}`), { method: 'DELETE' });
     const data = await res.json();
@@ -543,7 +533,7 @@ export default function App() {
           <div className="media-card-title">{item.title}</div>
           <div className="media-card-sub">
             <span>{genreLabel || (isMovie ? 'Película' : 'Serie')}</span>
-            <span>{isMovie ? item.channelViewers || item.rating : `${totalEps} eps`}</span>
+            <span>{isMovie ? item.durationLabel || item.year || '' : `${totalEps} eps`}</span>
           </div>
         </div>
       </button>
@@ -582,12 +572,13 @@ export default function App() {
           <div className="hero-stats">
             <span className="stat-match">{heroGenre || (heroIsMovie ? 'Película' : 'Serie')}</span>
             <span>{heroSeries.year}</span>
-            <span className="stat-badge">{heroSeries.rating || 'HD'}</span>
-            <span>
-              {heroIsMovie
-                ? heroSeries.channelViewers
-                : `${heroSeries.seasons.length} Temporada(s)`}
-            </span>
+            {heroIsMovie
+              ? heroSeries.durationLabel && (
+                  <span className="stat-badge">{heroSeries.durationLabel}</span>
+                )
+              : (
+                  <span className="stat-badge">{heroSeries.seasons.length} Temporada(s)</span>
+                )}
           </div>
 
           {heroSeries.synopsis && <p className="hero-synopsis">{heroSeries.synopsis}</p>}
@@ -1070,7 +1061,6 @@ export default function App() {
           onClose={() => setDetailSeriesId(null)}
           onPlayEpisode={handlePlayEpisode}
           onSelectOtherSeries={(otherId) => setDetailSeriesId(otherId)}
-          onUpdateSeriesMeta={handleUpdateSeriesMeta}
           onDeleteCustomSeries={handleDeleteCustomSeries}
         />
       )}

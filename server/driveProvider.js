@@ -147,11 +147,14 @@ async function listDriveFolder(folderId, config) {
   return items;
 }
 
-function formatSize(bytesStr) {
-  const bytes = Number(bytesStr) || 0;
-  if (!bytes) return 'Drive HD';
-  const gb = bytes / (1024 * 1024 * 1024);
-  return gb >= 1 ? `${gb.toFixed(1)} GB` : `${Math.round(bytes / (1024 * 1024))} MB`;
+function formatDurationLabel(seconds) {
+  const totalMins = Math.round((Number(seconds) || 0) / 60);
+  if (totalMins <= 0) return '';
+  const hrs = Math.floor(totalMins / 60);
+  const mins = totalMins % 60;
+  if (hrs > 0 && mins > 0) return `${hrs}h ${mins}min`;
+  if (hrs > 0) return `${hrs}h`;
+  return `${mins} min`;
 }
 
 function findMatchingDriveSubs(siblingFiles, videoFilename, singleMovieFolder = false) {
@@ -222,10 +225,10 @@ export async function scanGoogleDriveLibrary() {
     const { title, year } = cleanMovieTitle(videoFile.name);
     const movieId = `gdmovie-${videoFile.id}`;
     const epId = `gdep-${videoFile.id}`;
-    const sizeLabel = formatSize(videoFile.size);
     const durationSec = videoFile.videoMediaMetadata?.durationMillis
       ? Number(videoFile.videoMediaMetadata.durationMillis) / 1000
       : 0;
+    const durationLabel = formatDurationLabel(durationSec);
 
     const externalSubs = findMatchingDriveSubs(siblingFiles, videoFile.name, singleMovieFolder);
 
@@ -254,15 +257,17 @@ export async function scanGoogleDriveLibrary() {
       mediaType: 'movie',
       source: 'gdrive',
       title,
-      tagline: `Google Drive • ${ext.replace('.', '').toUpperCase()} • ${sizeLabel}`,
+      tagline: durationLabel,
       synopsis: '',
       year,
-      rating: ext.replace('.', '').toUpperCase(),
+      rating: 'HD',
+      durationSeconds: Math.round(durationSec),
+      durationLabel,
       categories,
       accentColor: '#14b8a6',
       isFeatured: true,
       channelName: title,
-      channelViewers: sizeLabel,
+      channelViewers: durationLabel,
       poster,
       backdrop,
       seasons: [
@@ -278,8 +283,9 @@ export async function scanGoogleDriveLibrary() {
               filename: videoFile.name,
               isMovie: true,
               requiresTranscode: false,
-              synopsis: `${videoFile.name} • ${sizeLabel}`,
-              durationLabel: sizeLabel,
+              synopsis: '',
+              durationSeconds: Math.round(durationSec),
+              durationLabel,
               thumbnail: backdrop,
               streamUrl: `/stream/${epId}`,
               subtitleUrl:
@@ -367,10 +373,10 @@ export async function scanGoogleDriveLibrary() {
         const epId = `gdep-${vf.id}`;
         const parsed = parseEpisodeFilename(vf.name, explicitSeasonNum || 1, idx + 1);
         const seasonNum = explicitSeasonNum || parsed.seasonNumber || 1;
-        const sizeLabel = formatSize(vf.size);
         const durationSec = vf.videoMediaMetadata?.durationMillis
           ? Number(vf.videoMediaMetadata.durationMillis) / 1000
           : 0;
+        const durationLabel = formatDurationLabel(durationSec);
         const externalSubs = findMatchingDriveSubs(folderItems, vf.name, false);
 
         driveEpisodeMap.set(epId, {
@@ -392,8 +398,9 @@ export async function scanGoogleDriveLibrary() {
           title: parsed.title,
           filename: vf.name,
           requiresTranscode: false,
-          synopsis: `${vf.name} • ${sizeLabel}`,
-          durationLabel: sizeLabel,
+          synopsis: '',
+          durationSeconds: Math.round(durationSec),
+          durationLabel,
           thumbnail: thumb || backdropUrl || posterUrl,
           streamUrl: `/stream/${epId}`,
           subtitleUrl:

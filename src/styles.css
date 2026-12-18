@@ -205,6 +205,14 @@ textarea {
   width: 100%;
 }
 
+.search-box input:focus,
+.search-box input:focus-visible,
+.mobile-search-bar input:focus,
+.mobile-search-bar input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
 .clear-search-btn {
   background: transparent;
   border: none;
@@ -214,6 +222,7 @@ textarea {
   cursor: pointer;
 }
 
+.pill-btn.mobile-search-toggle,
 .mobile-search-toggle,
 .mobile-nav-pills,
 .mobile-search-bar {
@@ -1821,6 +1830,7 @@ textarea {
     height: 30px;
   }
 
+  .pill-btn.mobile-search-toggle,
   .mobile-search-toggle {
     display: inline-flex;
   }

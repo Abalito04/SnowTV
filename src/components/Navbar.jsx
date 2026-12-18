@@ -1,12 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Search, Tv, HardDrive, Snowflake, X } from 'lucide-react';
+import { Search, Snowflake, X } from 'lucide-react';
 
 export default function Navbar({
   activeView,
   onSelectView,
   searchQuery,
-  onSearchChange,
-  onOpenLibraryTab
+  onSearchChange
 }) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
@@ -96,28 +95,6 @@ export default function Navbar({
             title="Buscar"
           >
             {mobileSearchOpen ? <X size={17} /> : <Search size={17} color="#00f5d4" />}
-          </button>
-
-          <button
-            type="button"
-            data-tv-focus="true"
-            className="pill-btn"
-            onClick={() => onOpenLibraryTab('folders')}
-            title="Administrar Disco E:\ y Biblioteca"
-          >
-            <HardDrive size={16} color="#00e5ff" />
-            <span className="hide-mobile">Biblioteca</span>
-          </button>
-
-          <button
-            type="button"
-            data-tv-focus="true"
-            className="pill-btn teal"
-            onClick={() => onOpenLibraryTab('tv')}
-            title="Conectar Smart TV"
-          >
-            <Tv size={16} />
-            <span className="hide-mobile">Smart TV</span>
           </button>
         </div>
       </div>

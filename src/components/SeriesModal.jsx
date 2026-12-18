@@ -1,19 +1,23 @@
 import React, { useState } from 'react';
-import { X, Play, Plus, Check, Tags, Trash2, Film, Tv2, SkipBack } from 'lucide-react';
+import { X, Play, Plus, Check, Trash2, Film, Tv2, SkipBack } from 'lucide-react';
 import { apiUrl } from '../utils/api.js';
 
-const PRESET_GENRES = [
-  'Anime',
-  'Ciencia Ficción',
-  'Fantasía',
-  'Acción',
-  'Aventura',
-  'Terror',
-  'Suspenso',
-  'Comedia',
-  'Drama',
-  'Animación'
-];
+function formatDurationSec(seconds) {
+  const totalMins = Math.round((Number(seconds) || 0) / 60);
+  if (totalMins <= 0) return '';
+  const hrs = Math.floor(totalMins / 60);
+  const mins = totalMins % 60;
+  if (hrs > 0 && mins > 0) return `${hrs}h ${mins}min`;
+  if (hrs > 0) return `${hrs}h`;
+  return `${mins} min`;
+}
+
+function getCleanDurationLabel(label, fallbackSeconds = 0) {
+  if (label && !/\b(gb|mb|kb|local|drive)\b/i.test(label)) {
+    return label;
+  }
+  return formatDurationSec(fallbackSeconds);
+}
 
 export default function SeriesModal({
   series,
@@ -24,26 +28,10 @@ export default function SeriesModal({
   onClose,
   onPlayEpisode,
   onSelectOtherSeries,
-  onUpdateSeriesMeta,
   onDeleteCustomSeries
 }) {
   const isMovie = series.mediaType === 'movie';
   const [selectedSeason, setSelectedSeason] = useState(series.seasons[0]?.seasonNumber || 1);
-  const [editing, setEditing] = useState(false);
-
-  const [editTitle, setEditTitle] = useState(series.title);
-  const [editMediaType, setEditMediaType] = useState(series.mediaType || 'movie');
-  const [editCategories, setEditCategories] = useState(
-    (series.categories || []).filter((c) => c !== 'Películas' && c !== 'Series')
-  );
-  const [customCatInput, setCustomCatInput] = useState('');
-  const [editPoster, setEditPoster] = useState(
-    series.poster?.startsWith('/posters/auto/') ? '' : series.poster || ''
-  );
-  const [editBackdrop, setEditBackdrop] = useState(
-    series.backdrop?.startsWith('/posters/auto/') ? '' : series.backdrop || ''
-  );
-  const [editSynopsis, setEditSynopsis] = useState(series.synopsis || '');
 
   const currentSeason =
     series.seasons.find((s) => s.seasonNumber === selectedSeason) || series.seasons[0];
@@ -60,37 +48,10 @@ export default function SeriesModal({
     movieProg && movieProg.duration > 0
       ? Math.min(100, Math.round((movieProg.currentTime / movieProg.duration) * 100))
       : 0;
-
-  const toggleGenreChip = (genre) => {
-    setEditCategories((prev) =>
-      prev.includes(genre) ? prev.filter((g) => g !== genre) : [...prev, genre]
-    );
-  };
-
-  const handleAddCustomGenre = () => {
-    const clean = customCatInput.trim();
-    if (!clean) return;
-    if (!editCategories.includes(clean)) {
-      setEditCategories((prev) => [...prev, clean]);
-    }
-    setCustomCatInput('');
-  };
-
-  const handleSaveMeta = async (e) => {
-    e.preventDefault();
-    const baseCat = editMediaType === 'movie' ? 'Películas' : 'Series';
-    const finalCategories = [baseCat, ...editCategories];
-
-    await onUpdateSeriesMeta(series.id, {
-      title: editTitle.trim() || series.title,
-      mediaType: editMediaType,
-      categories: finalCategories,
-      ...(editPoster.trim() ? { poster: editPoster.trim() } : {}),
-      ...(editBackdrop.trim() ? { backdrop: editBackdrop.trim() } : {}),
-      synopsis: editSynopsis
-    });
-    setEditing(false);
-  };
+  const movieDuration = getCleanDurationLabel(
+    series.durationLabel || resumeTarget?.durationLabel,
+    series.durationSeconds || resumeTarget?.durationSeconds || movieProg?.duration || 0
+  );
 
   const visibleGenres = (series.categories || []).filter(
     (c) => c !== 'Películas' && c !== 'Series'
@@ -137,7 +98,10 @@ export default function SeriesModal({
                 </span>
               ))}
               <span>{series.year}</span>
-              <span className="stat-badge">{series.rating || 'HD'}</span>
+              {isMovie && movieDuration && <span className="stat-badge">{movieDuration}</span>}
+              {!isMovie && (
+                <span className="stat-badge">{series.seasons.length} Temporada(s)</span>
+              )}
             </div>
 
             <h2
@@ -219,16 +183,6 @@ export default function SeriesModal({
                 {isFavorite ? 'En Mi Lista' : 'Mi Lista'}
               </button>
 
-              <button
-                type="button"
-                data-tv-focus="true"
-                className="btn-hero-secondary"
-                onClick={() => setEditing(!editing)}
-              >
-                <Tags size={17} />
-                Categorizar / Editar
-              </button>
-
               {series.source === 'remote' && (
                 <button
                   type="button"
@@ -245,167 +199,25 @@ export default function SeriesModal({
         </div>
 
         <div className="series-modal-body">
-          {editing && (
-            <form onSubmit={handleSaveMeta} className="info-box" style={{ marginTop: 4 }}>
-              <h3 style={{ marginBottom: 14, fontFamily: 'Outfit, sans-serif' }}>
-                Tipo, Categorías y Portada
-              </h3>
-
-              <div className="form-field">
-                <label>Mover a sección</label>
-                <div style={{ display: 'flex', gap: 10 }}>
-                  <button
-                    type="button"
-                    data-tv-focus="true"
-                    className={`chip ${editMediaType === 'movie' ? 'active' : ''}`}
-                    onClick={() => setEditMediaType('movie')}
-                  >
-                    🎬 Películas
-                  </button>
-                  <button
-                    type="button"
-                    data-tv-focus="true"
-                    className={`chip ${editMediaType === 'series' ? 'active' : ''}`}
-                    onClick={() => setEditMediaType('series')}
-                  >
-                    📺 Series
-                  </button>
-                </div>
-              </div>
-
-              <div className="form-field">
-                <label>Categorías / Géneros (tocá para activar o quitar)</label>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginBottom: 8 }}>
-                  {Array.from(new Set([...PRESET_GENRES, ...editCategories])).map((genre) => (
-                    <button
-                      key={genre}
-                      type="button"
-                      data-tv-focus="true"
-                      className={`chip ${editCategories.includes(genre) ? 'active' : ''}`}
-                      onClick={() => toggleGenreChip(genre)}
-                    >
-                      {genre}
-                    </button>
-                  ))}
-                </div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <input
-                    className="input-dark"
-                    placeholder="Nueva categoría (ej: Ghibli, Marvel...)"
-                    value={customCatInput}
-                    onChange={(e) => setCustomCatInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleAddCustomGenre();
-                      }
-                    }}
-                  />
-                  <button
-                    type="button"
-                    data-tv-focus="true"
-                    className="pill-btn"
-                    onClick={handleAddCustomGenre}
-                  >
-                    + Agregar
-                  </button>
-                </div>
-              </div>
-
-              <div className="form-field">
-                <label>Título</label>
-                <input
-                  className="input-dark"
-                  value={editTitle}
-                  onChange={(e) => setEditTitle(e.target.value)}
-                />
-              </div>
-
-              <div className="form-row-2">
-                <div className="form-field">
-                  <label>URL de Portada (opcional)</label>
-                  <input
-                    className="input-dark"
-                    value={editPoster}
-                    onChange={(e) => setEditPoster(e.target.value)}
-                    placeholder="https://..."
-                  />
-                </div>
-                <div className="form-field">
-                  <label>URL de Fondo 16:9 (opcional)</label>
-                  <input
-                    className="input-dark"
-                    value={editBackdrop}
-                    onChange={(e) => setEditBackdrop(e.target.value)}
-                    placeholder="https://..."
-                  />
-                </div>
-              </div>
-
-              <div className="form-field">
-                <label>Sinopsis (opcional)</label>
-                <textarea
-                  className="input-dark"
-                  rows={2}
-                  value={editSynopsis}
-                  onChange={(e) => setEditSynopsis(e.target.value)}
-                />
-              </div>
-
-              <div style={{ display: 'flex', gap: 10 }}>
-                <button type="submit" data-tv-focus="true" className="pill-btn teal">
-                  Guardar Cambios
-                </button>
-                <button
-                  type="button"
-                  data-tv-focus="true"
-                  className="pill-btn"
-                  onClick={() => setEditing(false)}
-                >
-                  Cancelar
-                </button>
-              </div>
-            </form>
-          )}
-
           {series.synopsis && (
             <p style={{ color: '#cbe5e1', lineHeight: 1.55, marginBottom: 14 }}>{series.synopsis}</p>
           )}
 
           {isMovie ? (
-            /* FICHA LIMPIA DE PELÍCULA (Sin fila apretada de "Archivo de Película") */
+            /* FICHA LIMPIA DE PELÍCULA */
             <>
               <div className="movie-tech-grid">
-                <div className="movie-tech-card">
-                  <div className="movie-tech-label">Tipo</div>
-                  <div className="movie-tech-val">Película Completa</div>
-                </div>
-                <div className="movie-tech-card">
-                  <div className="movie-tech-label">Formato / Peso</div>
-                  <div className="movie-tech-val">
-                    {series.rating || 'HD'} • {series.channelViewers || 'Local'}
-                  </div>
-                </div>
                 <div className="movie-tech-card">
                   <div className="movie-tech-label">Categoría</div>
                   <div className="movie-tech-val">
                     {visibleGenres.length > 0 ? visibleGenres.join(', ') : 'General'}
                   </div>
                 </div>
+                <div className="movie-tech-card">
+                  <div className="movie-tech-label">Duración</div>
+                  <div className="movie-tech-val">{movieDuration || '—'}</div>
+                </div>
               </div>
-
-              {series.folderPath && (
-                <p
-                  style={{
-                    fontSize: '0.76rem',
-                    color: '#577874',
-                    marginTop: 14,
-                    wordBreak: 'break-all'
-                  }}
-                >
-                  Ubicación: <code>{series.folderPath}</code>
-                </p>
-              )}
 
               {relatedTitles.length > 0 && (
                 <div style={{ marginTop: 24 }}>
@@ -413,29 +225,34 @@ export default function SeriesModal({
                     Más títulos similares
                   </h3>
                   <div className="media-grid">
-                    {relatedTitles.map((rel) => (
-                      <button
-                        key={`rel-${rel.id}`}
-                        type="button"
-                        data-tv-focus="true"
-                        className="media-card"
-                        onClick={() => onSelectOtherSeries?.(rel.id)}
-                      >
-                        <div className="media-thumb-wrap poster-aspect">
-                          <img
-                            src={apiUrl(rel.poster || rel.backdrop)}
-                            alt={rel.title}
-                            className="media-thumb"
-                          />
-                        </div>
-                        <div className="media-card-body">
-                          <div className="media-card-title">{rel.title}</div>
-                          <div className="media-card-sub">
-                            <span>{rel.channelViewers || rel.rating}</span>
+                    {relatedTitles.map((rel) => {
+                      const relDur = getCleanDurationLabel(rel.durationLabel, rel.durationSeconds);
+                      return (
+                        <button
+                          key={`rel-${rel.id}`}
+                          type="button"
+                          data-tv-focus="true"
+                          className="media-card"
+                          onClick={() => onSelectOtherSeries?.(rel.id)}
+                        >
+                          <div className="media-thumb-wrap poster-aspect">
+                            <img
+                              src={apiUrl(rel.poster || rel.backdrop)}
+                              alt={rel.title}
+                              className="media-thumb"
+                            />
                           </div>
-                        </div>
-                      </button>
-                    ))}
+                          <div className="media-card-body">
+                            <div className="media-card-title">{rel.title}</div>
+                            {(relDur || rel.year) && (
+                              <div className="media-card-sub">
+                                <span>{relDur || rel.year}</span>
+                              </div>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -493,9 +310,15 @@ export default function SeriesModal({
                           <span className="ep-title">
                             {ep.episodeNumber}. {ep.title}
                           </span>
-                          <span className="ep-duration">{ep.durationLabel || 'HD'}</span>
+                          {getCleanDurationLabel(ep.durationLabel, ep.durationSeconds || prog?.duration || 0) && (
+                            <span className="ep-duration">
+                              {getCleanDurationLabel(
+                                ep.durationLabel,
+                                ep.durationSeconds || prog?.duration || 0
+                              )}
+                            </span>
+                          )}
                         </div>
-                        {ep.filename && <p className="ep-desc">{ep.filename}</p>}
                       </div>
                     </button>
                   );

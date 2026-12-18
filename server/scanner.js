@@ -233,15 +233,6 @@ export function scanMediaDirectories(directories = []) {
       singleMovieFolder
     );
 
-    let sizeLabel = 'HD';
-    try {
-      const bytes = fs.statSync(fullVideoPath).size;
-      const gb = bytes / (1024 * 1024 * 1024);
-      sizeLabel = gb >= 1 ? `${gb.toFixed(1)} GB` : `${Math.round(bytes / (1024 * 1024))} MB`;
-    } catch {
-      sizeLabel = 'Local';
-    }
-
     const requiresTranscode = ext === '.mkv' || ext === '.avi';
     episodeFileMap.set(epId, {
       filePath: fullVideoPath,
@@ -266,15 +257,16 @@ export function scanMediaDirectories(directories = []) {
       source: 'local',
       folderPath: fullVideoPath,
       title,
-      tagline: `${ext.replace('.', '').toUpperCase()} • ${sizeLabel}`,
+      tagline: '',
       synopsis: '',
       year,
-      rating: ext.replace('.', '').toUpperCase(),
+      rating: 'HD',
+      durationLabel: '',
       categories,
       accentColor: '#14b8a6',
       isFeatured: true,
       channelName: title,
-      channelViewers: sizeLabel,
+      channelViewers: '',
       poster,
       backdrop,
       seasons: [
@@ -290,8 +282,8 @@ export function scanMediaDirectories(directories = []) {
               filename,
               isMovie: true,
               requiresTranscode,
-              synopsis: `${filename} • ${sizeLabel}`,
-              durationLabel: sizeLabel,
+              synopsis: '',
+              durationLabel: '',
               thumbnail: backdrop,
               streamUrl: `/stream/${epId}`,
               subtitleUrl:
@@ -430,13 +422,6 @@ export function scanMediaDirectories(directories = []) {
         const externalSubs = findAllExternalSubtitles(folderItems, targetFolder, vf.name, false);
         const requiresTranscode = ext === '.mkv' || ext === '.avi';
 
-        let statSizeMb = 0;
-        try {
-          statSizeMb = Math.round(fs.statSync(fullVideoPath).size / (1024 * 1024));
-        } catch {
-          statSizeMb = 0;
-        }
-
         episodeFileMap.set(epId, {
           filePath: fullVideoPath,
           externalSubs,
@@ -453,8 +438,8 @@ export function scanMediaDirectories(directories = []) {
           title: parsed.title,
           filename: vf.name,
           requiresTranscode,
-          synopsis: `${vf.name}${statSizeMb ? ` • ${statSizeMb} MB` : ''}`,
-          durationLabel: statSizeMb ? `${statSizeMb} MB` : 'Local',
+          synopsis: '',
+          durationLabel: '',
           thumbnail: epAutoThumb,
           streamUrl: `/stream/${epId}`,
           subtitleUrl:
