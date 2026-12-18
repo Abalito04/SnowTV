@@ -3,11 +3,10 @@ services:
     name: snowtv-server
     runtime: node
     plan: free
-    buildCommand: npm install && npm run build
+    healthCheckPath: /api/health
+    buildCommand: npm install --include=dev && npm run build
     startCommand: node server/index.js
     envVars:
-      - key: NODE_ENV
-        value: production
       - key: LOCAL_MEDIA_ENABLED
         value: "false"
       - key: GOOGLE_DRIVE_FOLDER_ID
