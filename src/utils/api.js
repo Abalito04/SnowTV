@@ -10,6 +10,18 @@ export function isNativeApp() {
   );
 }
 
+// Solo pedir pantalla de "Conectar Servidor" si la APK abrió desde assets locales sin servidor remoto
+export function isRunningOnRemoteServer() {
+  if (typeof window === 'undefined') return false;
+  const proto = window.location.protocol;
+  const host = window.location.hostname;
+  return (
+    (proto === 'https:' || proto === 'http:') &&
+    host !== 'localhost' &&
+    host !== '127.0.0.1'
+  );
+}
+
 export function normalizeServerUrl(input) {
   let raw = (input || '').trim();
   if (!raw) return '';

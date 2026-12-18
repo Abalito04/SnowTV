@@ -17,7 +17,7 @@ import LibraryModal from './components/LibraryModal.jsx';
 import VideoPlayer from './components/VideoPlayer.jsx';
 import ConnectServerScreen from './components/ConnectServerScreen.jsx';
 import { useSpatialNav } from './hooks/useSpatialNav.js';
-import { apiUrl, getServerUrl, isNativeApp } from './utils/api.js';
+import { apiUrl, getServerUrl, isNativeApp, isRunningOnRemoteServer } from './utils/api.js';
 
 const VIEW_TO_PATH = {
   home: '/',
@@ -67,7 +67,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [connectionError, setConnectionError] = useState('');
   const [needsServerSetup, setNeedsServerSetup] = useState(
-    () => isNativeApp() && !getServerUrl()
+    () => isNativeApp() && !isRunningOnRemoteServer() && !getServerUrl()
   );
 
   // Pestañas independientes: 'home' | 'movies' | 'series' | 'explore' | 'mylist'
@@ -160,7 +160,7 @@ export default function App() {
         }
       })
       .catch(() => {
-        if (isNativeApp() || getServerUrl()) {
+        if ((isNativeApp() && !isRunningOnRemoteServer()) || getServerUrl()) {
           setConnectionError(
             `No se pudo conectar con ${getServerUrl() || 'el servidor'}. Verificá que SnowTV esté encendido.`
           );
