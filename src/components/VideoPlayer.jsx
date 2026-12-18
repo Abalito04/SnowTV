@@ -18,7 +18,9 @@ import {
   Layers,
   Check,
   Upload,
-  X
+  X,
+  Cast,
+  Loader2
 } from 'lucide-react';
 import { useSpatialNav } from '../hooks/useSpatialNav.js';
 import { apiUrl } from '../utils/api.js';
@@ -128,6 +130,9 @@ export default function VideoPlayer({
   const stoppedRef = useRef(false);
 
   const [playing, setPlaying] = useState(true);
+  const [buffering, setBuffering] = useState(true);
+  const [isCasting, setIsCasting] = useState(false);
+  const [castNotice, setCastNotice] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [volume, setVolume] = useState(() => {
     const saved = parseFloat(localStorage.getItem('nx_volume'));
@@ -142,8 +147,13 @@ export default function VideoPlayer({
   const [cancelAutoNext, setCancelAutoNext] = useState(false);
   const [movieSuggestionIdx, setMovieSuggestionIdx] = useState(0);
 
+  // En archivos de Google Drive o MP4 directos (no requieren FFmpeg), arrancamos de inmediato (0ms) sin perder el gesto de usuario!
+  const isDirectMp4 =
+    episode.id?.startsWith('gdep-') ||
+    (!episode.requiresTranscode && !episode.streamUrl?.includes('.mkv'));
+
   const [mediaInfo, setMediaInfo] = useState(null);
-  const [probeReady, setProbeReady] = useState(false);
+  const [probeReady, setProbeReady] = useState(isDirectMp4);
   const [seekState, setSeekState] = useState({ requestedStart: 0, actualStart: 0 });
   const [selectedAudioIdx, setSelectedAudioIdx] = useState(0);
 
@@ -251,7 +261,8 @@ export default function VideoPlayer({
 
   useEffect(() => {
     let cancelled = false;
-    setProbeReady(false);
+    setBuffering(true);
+    setProbeReady(isDirectMp4);
     setMediaInfo(null);
     setSelectedAudioIdx(0);
     setSubDelay(0);
@@ -398,6 +409,21 @@ export default function VideoPlayer({
       );
     }
 
+    const tryStartPlay = () => {
+      const playPromise = video.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise
+          .then(() => {
+            setPlaying(true);
+          })
+          .catch(() => {
+            setPlaying(false);
+            setBuffering(false);
+            setHudVisible(true);
+          });
+      }
+    };
+
     const handleLoadedMetadata = () => {
       video.volume = volume;
       video.muted = muted || volume === 0;
@@ -410,7 +436,14 @@ export default function VideoPlayer({
       } else if (mediaInfo?.duration) {
         setDuration(mediaInfo.duration);
       }
-      video.play().catch(() => setPlaying(false));
+      tryStartPlay();
+    };
+
+    const handleCanPlay = () => {
+      setBuffering(false);
+      if (video.paused && playing) {
+        tryStartPlay();
+      }
     };
 
     if (finalUrl.includes('.m3u8') && Hls.isSupported()) {
@@ -420,7 +453,11 @@ export default function VideoPlayer({
       hls.on(Hls.Events.MANIFEST_PARSED, handleLoadedMetadata);
     } else {
       video.src = finalUrl;
+      video.load();
       video.addEventListener('loadedmetadata', handleLoadedMetadata);
+      video.addEventListener('canplay', handleCanPlay);
+      // Disparar play() de inmediato mientras el gesto de clic en "Reproducir" sigue activo
+      tryStartPlay();
     }
 
     showHudTemporarily();
@@ -430,6 +467,7 @@ export default function VideoPlayer({
         hls.destroy();
       } else if (video) {
         video.removeEventListener('loadedmetadata', handleLoadedMetadata);
+        video.removeEventListener('canplay', handleCanPlay);
       }
     };
   }, [probeReady, episode.id, episode.streamUrl, useRemux, seekState.requestedStart, selectedAudioIdx]);
@@ -570,6 +608,52 @@ export default function VideoPlayer({
       setMuted(true);
     }
   };
+
+  const handleCastToTv = async () => {
+    const video = videoRef.current;
+    setCastNotice('');
+
+    // 1. Remote Playback API (Chrome, Brave, Edge en Android y PC -> Chromecast / Google TV / Smart TV)
+    if (video?.remote && typeof video.remote.prompt === 'function') {
+      try {
+        await video.remote.prompt();
+        setIsCasting(video.remote.state === 'connected' || video.remote.state === 'connecting');
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError' || err?.name === 'NotFoundError') {
+          setCastNotice('No se encontraron dispositivos Chromecast/TV en este momento en tu red Wi-Fi.');
+          setTimeout(() => setCastNotice(''), 4500);
+          return;
+        }
+      }
+    }
+
+    // 2. AirPlay en iPhone / iPad / Safari
+    if (video && typeof video.webkitShowPlaybackTargetPicker === 'function') {
+      video.webkitShowPlaybackTargetPicker();
+      return;
+    }
+
+    // 3. Fallback (por ej. dentro de WebView Android donde el sistema maneja Cast desde el menú rápido o Chrome)
+    setCastNotice(
+      'Para Chromecast directo desde el celu, abrí este link en Chrome/Brave o usá "Transmitir" en la barra de Android.'
+    );
+    setTimeout(() => setCastNotice(''), 5500);
+  };
+
+  // Escuchar cambios de estado de transmisión (Chromecast / Remote Playback)
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video?.remote) return;
+    const onConnect = () => setIsCasting(true);
+    const onDisconnect = () => setIsCasting(false);
+    video.remote.addEventListener?.('connect', onConnect);
+    video.remote.addEventListener?.('disconnect', onDisconnect);
+    return () => {
+      video.remote.removeEventListener?.('connect', onConnect);
+      video.remote.removeEventListener?.('disconnect', onDisconnect);
+    };
+  }, []);
 
   const toggleFullscreen = async () => {
     try {
@@ -762,13 +846,36 @@ export default function VideoPlayer({
         <video
           ref={videoRef}
           className="player-video"
+          poster={apiUrl(series.backdrop || series.poster)}
+          preload="auto"
+          autoPlay
           crossOrigin="anonymous"
           playsInline
+          x-webkit-airplay="allow"
           onPlay={() => setPlaying(true)}
+          onPlaying={() => {
+            setPlaying(true);
+            setBuffering(false);
+          }}
+          onWaiting={() => setBuffering(true)}
           onPause={() => setPlaying(false)}
           onTimeUpdate={handleTimeUpdate}
           onEnded={handleEnded}
         />
+
+        {buffering && (
+          <div className="player-buffering-badge">
+            <Loader2 size={28} className="spin-icon" color="#00f5d4" />
+            <span>Cargando video...</span>
+          </div>
+        )}
+
+        {castNotice && (
+          <div className="player-cast-toast" onClick={(e) => e.stopPropagation()}>
+            <Cast size={16} color="#00f5d4" style={{ flexShrink: 0 }} />
+            <span>{castNotice}</span>
+          </div>
+        )}
 
         {activeCueText && (
           <div className={`custom-subtitle-layer ${hudVisible ? 'hud-open' : ''}`}>
@@ -1152,15 +1259,32 @@ export default function VideoPlayer({
               </p>
             </div>
 
-            <button
-              type="button"
-              data-tv-focus="true"
-              className="ctrl-btn icon-only-btn"
-              onClick={toggleFullscreen}
-              title="Pantalla Completa"
-            >
-              {isFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <button
+                type="button"
+                data-tv-focus="true"
+                className="ctrl-btn icon-only-btn"
+                style={{
+                  borderColor: isCasting ? '#00e676' : undefined,
+                  color: isCasting ? '#00e676' : undefined
+                }}
+                onClick={handleCastToTv}
+                title="Transmitir a TV / Chromecast"
+              >
+                <Cast size={18} />
+                <span className="hide-xs">{isCasting ? 'Transmitiendo' : 'Transmitir'}</span>
+              </button>
+
+              <button
+                type="button"
+                data-tv-focus="true"
+                className="ctrl-btn icon-only-btn"
+                onClick={toggleFullscreen}
+                title="Pantalla Completa"
+              >
+                {isFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
+              </button>
+            </div>
           </div>
 
           {/* Controles Centrales Táctiles estilo Netflix Móvil */}

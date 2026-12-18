@@ -1111,6 +1111,44 @@ textarea {
   background: #000;
 }
 
+.player-buffering-badge {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: rgba(4, 12, 14, 0.86);
+  border: 1px solid rgba(0, 245, 212, 0.38);
+  color: #e6fffa;
+  font-size: 0.9rem;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.player-cast-toast {
+  position: absolute;
+  top: 76px;
+  right: 24px;
+  z-index: 40;
+  max-width: min(360px, calc(100vw - 32px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 15px;
+  border-radius: 11px;
+  background: rgba(5, 13, 16, 0.96);
+  border: 1px solid rgba(0, 229, 255, 0.42);
+  color: #e6fffa;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.85);
+}
+
 .player-hud {
   position: absolute;
   inset: 0;
