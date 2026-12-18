@@ -8,7 +8,6 @@
     "dev:server": "node --watch server/index.js",
     "dev:client": "vite --host",
     "build": "node scripts/prepare-brand-assets.mjs && vite build",
-    "prestart": "node scripts/prepare-brand-assets.mjs && vite build",
     "start": "node server/index.js",
     "android:prepare": "npm run build && npx cap add android && node scripts/configure-android-tv.mjs && npx cap sync android"
   },

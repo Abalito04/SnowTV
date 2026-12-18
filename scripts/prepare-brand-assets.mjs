@@ -38,80 +38,81 @@ if (!iconSrc) {
   process.exit(0);
 }
 
-console.log('🎨 Generando íconos HD, Banner Android TV 16:9 y Splash grande sin márgenes muertos...');
+const isRenderWebOnly = Boolean(process.env.RENDER) && !process.env.GITHUB_ACTIONS;
 
-// 1. Ícono del Celular (Adaptive + Legacy) y Favicon:
-//    Enfocamos directo el copo de cristal 3D con el botón Play central de icon.jpeg (sin el texto de abajo,
-//    ya que Android escribe "SnowTV" debajo del ícono), logrando que el símbolo se vea 3x más grande y súper nítido.
-const ICON_SYMBOL_CROP = 'crop=iw*0.292:ih*0.292:iw*0.354:ih*0.308';
+try {
+  console.log('🎨 Generando recursos gráficos HD de SnowTV...');
 
-runFfmpeg(
-  iconSrc,
-  `${ICON_SYMBOL_CROP},scale=660:660:force_original_aspect_ratio=decrease:flags=lanczos,pad=1024:1024:(ow-iw)/2:(oh-ih)/2:black`,
-  path.join(RES_DIR, 'icon-foreground.png')
-);
+  // Recursos HD para el Favicon y la Pantalla de Carga Animada (Smart TV + Celular + Web)
+  const ICON_SYMBOL_CROP = 'crop=iw*0.292:ih*0.292:iw*0.354:ih*0.308';
+  const effectiveSplashSrc = splashSrc || iconSrc;
 
-runFfmpeg(
-  iconSrc,
-  'scale=1024:1024,drawbox=x=0:y=0:w=iw:h=ih:color=black:t=fill',
-  path.join(RES_DIR, 'icon-background.png')
-);
+  runFfmpeg(
+    iconSrc,
+    `${ICON_SYMBOL_CROP},scale=180:180:force_original_aspect_ratio=decrease:flags=lanczos,pad=192:192:(ow-iw)/2:(oh-ih)/2:black`,
+    path.join(PUBLIC_DIR, 'favicon.png')
+  );
 
-runFfmpeg(
-  iconSrc,
-  `${ICON_SYMBOL_CROP},scale=880:880:force_original_aspect_ratio=decrease:flags=lanczos,pad=1024:1024:(ow-iw)/2:(oh-ih)/2:black`,
-  path.join(RES_DIR, 'icon-only.png')
-);
+  runFfmpeg(
+    effectiveSplashSrc,
+    'crop=iw*0.58:ih*0.50,scale=1400:-2:flags=lanczos',
+    path.join(PUBLIC_DIR, 'brand-splash.png')
+  );
 
-runFfmpeg(
-  iconSrc,
-  `${ICON_SYMBOL_CROP},scale=720:720:force_original_aspect_ratio=decrease:flags=lanczos,pad=1024:1024:(ow-iw)/2:(oh-ih)/2:black`,
-  path.join(RES_DIR, 'icon.png')
-);
+  // En Render solo se necesitan los 2 archivos web (tarda <0.3s y ahorra RAM); en GitHub Actions / PC genera todo el set Android APK
+  if (!isRenderWebOnly) {
+    runFfmpeg(
+      iconSrc,
+      `${ICON_SYMBOL_CROP},scale=660:660:force_original_aspect_ratio=decrease:flags=lanczos,pad=1024:1024:(ow-iw)/2:(oh-ih)/2:black`,
+      path.join(RES_DIR, 'icon-foreground.png')
+    );
 
-// 2. Splash nativo Android 12/13/14+: recorte exacto al borde del logo completo para llenar al 100% el círculo central de arranque
-runFfmpeg(
-  iconSrc,
-  'crop=iw*0.41:ih*0.41:iw*0.295:ih*0.298,scale=576:576:force_original_aspect_ratio=decrease:flags=lanczos,pad=864:864:(ow-iw)/2:(oh-ih)/2:black',
-  path.join(RES_DIR, 'splash-android12.png')
-);
+    runFfmpeg(
+      iconSrc,
+      'scale=1024:1024,drawbox=x=0:y=0:w=iw:h=ih:color=black:t=fill',
+      path.join(RES_DIR, 'icon-background.png')
+    );
 
-// 3. Banner horizontal 16:9 en Alta Definición para el menú principal de Smart TV (Android TV / Google TV)
-const effectiveBannerSrc = tvBannerSrc || splashSrc || iconSrc;
-runFfmpeg(
-  effectiveBannerSrc,
-  'scale=640:360:force_original_aspect_ratio=increase:flags=lanczos,crop=640:360',
-  path.join(RES_DIR, 'tv-banner-640x360.png')
-);
+    runFfmpeg(
+      iconSrc,
+      `${ICON_SYMBOL_CROP},scale=880:880:force_original_aspect_ratio=decrease:flags=lanczos,pad=1024:1024:(ow-iw)/2:(oh-ih)/2:black`,
+      path.join(RES_DIR, 'icon-only.png')
+    );
 
-runFfmpeg(
-  effectiveBannerSrc,
-  'scale=1280:720:force_original_aspect_ratio=increase:flags=lanczos,crop=1280:720',
-  path.join(RES_DIR, 'tv-banner-960x540.png')
-);
+    runFfmpeg(
+      iconSrc,
+      `${ICON_SYMBOL_CROP},scale=720:720:force_original_aspect_ratio=decrease:flags=lanczos,pad=1024:1024:(ow-iw)/2:(oh-ih)/2:black`,
+      path.join(RES_DIR, 'icon.png')
+    );
 
-// 4. Splash nativo universal 2732x2732: quitamos primero el marco negro vacío de splash.jpeg (crop=iw*0.60:ih*0.52)
-//    y lo escalamos a 1120px reales de logo para que se vea GRANDE y nítido en TV y Celular sin cortar letras.
-const effectiveSplashSrc = splashSrc || iconSrc;
-runFfmpeg(
-  effectiveSplashSrc,
-  'crop=iw*0.60:ih*0.52,scale=1120:1120:force_original_aspect_ratio=decrease:flags=lanczos,pad=2732:2732:(ow-iw)/2:(oh-ih)/2:black',
-  path.join(RES_DIR, 'splash.png')
-);
-fs.copyFileSync(path.join(RES_DIR, 'splash.png'), path.join(RES_DIR, 'splash-dark.png'));
+    runFfmpeg(
+      iconSrc,
+      'crop=iw*0.41:ih*0.41:iw*0.295:ih*0.298,scale=576:576:force_original_aspect_ratio=decrease:flags=lanczos,pad=864:864:(ow-iw)/2:(oh-ih)/2:black',
+      path.join(RES_DIR, 'splash-android12.png')
+    );
 
-// 5. Recursos HD para el Favicon y la Pantalla de Carga Animada (Smart TV + Celular + Web)
-runFfmpeg(
-  iconSrc,
-  `${ICON_SYMBOL_CROP},scale=180:180:force_original_aspect_ratio=decrease:flags=lanczos,pad=192:192:(ow-iw)/2:(oh-ih)/2:black`,
-  path.join(PUBLIC_DIR, 'favicon.png')
-);
+    const effectiveBannerSrc = tvBannerSrc || splashSrc || iconSrc;
+    runFfmpeg(
+      effectiveBannerSrc,
+      'scale=640:360:force_original_aspect_ratio=increase:flags=lanczos,crop=640:360',
+      path.join(RES_DIR, 'tv-banner-640x360.png')
+    );
 
-// Recortamos el borde negro vacío de splash.jpeg y exportamos en 1400px PNG sin compresión para máxima nitidez en TV 4K/1080p y Celular
-runFfmpeg(
-  effectiveSplashSrc,
-  'crop=iw*0.58:ih*0.50,scale=1400:-2:flags=lanczos',
-  path.join(PUBLIC_DIR, 'brand-splash.png')
-);
+    runFfmpeg(
+      effectiveBannerSrc,
+      'scale=1280:720:force_original_aspect_ratio=increase:flags=lanczos,crop=1280:720',
+      path.join(RES_DIR, 'tv-banner-960x540.png')
+    );
 
-console.log('✅ Recursos gráficos HD de SnowTV optimizados a tamaño completo.');
+    runFfmpeg(
+      effectiveSplashSrc,
+      'crop=iw*0.60:ih*0.52,scale=1120:1120:force_original_aspect_ratio=decrease:flags=lanczos,pad=2732:2732:(ow-iw)/2:(oh-ih)/2:black',
+      path.join(RES_DIR, 'splash.png')
+    );
+    fs.copyFileSync(path.join(RES_DIR, 'splash.png'), path.join(RES_DIR, 'splash-dark.png'));
+  }
+
+  console.log('✅ Recursos gráficos HD de SnowTV generados correctamente.');
+} catch (err) {
+  console.warn('⚠️ Aviso generando recursos gráficos (continuando build):', err?.message || err);
+}

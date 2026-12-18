@@ -145,7 +145,7 @@ export default function App() {
     }, 0);
   };
 
-  const loadCatalogFromServer = () => {
+  const loadCatalogFromServer = (retryAttempt = 0) => {
     setLoading(true);
     setConnectionError('');
     fetch(apiUrl('/api/bootstrap'))
@@ -158,20 +158,28 @@ export default function App() {
         setSeries(loaded);
         setSettings(data.settings || {});
         setNeedsServerSetup(false);
+        setLoading(false);
         if (!initialRouteAppliedRef.current) {
           initialRouteAppliedRef.current = true;
           applyRouteFromUrl(loaded);
         }
       })
       .catch(() => {
+        // Si Render Free está despertando de suspensión (502/503 temporal), reintentar automáticamente manteniendo el splash animado
+        if (retryAttempt < 6) {
+          setTimeout(() => {
+            loadCatalogFromServer(retryAttempt + 1);
+          }, 3500);
+          return;
+        }
+        setLoading(false);
         if ((isNativeApp() && !isRunningOnRemoteServer()) || getServerUrl()) {
           setConnectionError(
             `No se pudo conectar con ${getServerUrl() || 'el servidor'}. Verificá que SnowTV esté encendido.`
           );
           setNeedsServerSetup(true);
         }
-      })
-      .finally(() => setLoading(false));
+      });
   };
 
   // Escuchar botón Atrás / Adelante del navegador y del celular
@@ -219,6 +227,12 @@ export default function App() {
       return;
     }
     loadCatalogFromServer();
+
+    // Mantener despierto el servidor de Render mientras SnowTV esté abierto en el TV o celular
+    const keepAlive = setInterval(() => {
+      fetch(apiUrl('/api/health')).catch(() => {});
+    }, 9 * 60 * 1000);
+    return () => clearInterval(keepAlive);
   }, []);
 
   // Resetear índice del banner al cambiar entre Inicio / Películas / Series

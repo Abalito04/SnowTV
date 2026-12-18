@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawn, spawnSync } from 'node:child_process';
-import { Readable } from 'node:stream';
+import { Readable, pipeline } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { scanMediaDirectories, convertSrtToVtt, decodeSubtitleBuffer } from './scanner.js';
 import { probeMediaFile, findKeyframeStartTime, ffmpegPath } from './mediaProbe.js';
@@ -50,6 +50,18 @@ if (fs.existsSync(DEFAULT_MEDIA_DIR)) {
 
 const activeExtractions = new Map();
 const activeThumbJobs = new Map();
+
+// Evitar que un corte de conexión o promesa abortada durante un seek de video cierre el proceso Node 24 en Render (502 Bad Gateway)
+process.on('uncaughtException', (err) => {
+  if (err?.code === 'ECONNRESET' || err?.code === 'EPIPE' || err?.name === 'AbortError') return;
+  console.error('⚠️ Excepción capturada (servidor sigue activo):', err?.message || err);
+});
+
+process.on('unhandledRejection', (reason) => {
+  const msg = reason?.message || String(reason || '');
+  if (reason?.name === 'AbortError' || msg.includes('aborted') || msg.includes('terminated')) return;
+  console.error('⚠️ Promesa rechazada capturada (servidor sigue activo):', msg);
+});
 
 function loadState() {
   const defaultState = {
@@ -258,30 +270,48 @@ app.get('/api/network', (req, res) => {
 });
 
 app.get('/api/bootstrap', async (_req, res) => {
-  const series = await getMergedCatalogAsync();
-  const driveCfg = getDriveConfig();
-  res.json({
-    series,
-    favorites: appState.favorites || [],
-    progress: appState.progress || {},
-    settings: {
-      defaultMediaDir: DEFAULT_MEDIA_DIR,
-      extraMediaDirs: appState.extraMediaDirs || [],
-      driveEnabled: driveCfg.enabled,
-      driveFolderId: driveCfg.folderId
-    }
-  });
+  try {
+    const series = await getMergedCatalogAsync();
+    const driveCfg = getDriveConfig();
+    res.json({
+      series,
+      favorites: appState.favorites || [],
+      progress: appState.progress || {},
+      settings: {
+        defaultMediaDir: DEFAULT_MEDIA_DIR,
+        extraMediaDirs: appState.extraMediaDirs || [],
+        driveEnabled: driveCfg.enabled,
+        driveFolderId: driveCfg.folderId
+      }
+    });
+  } catch (err) {
+    console.error('❌ Error en /api/bootstrap:', err?.message || err);
+    res.json({
+      series: getMergedCatalog(),
+      favorites: appState.favorites || [],
+      progress: appState.progress || {},
+      settings: {
+        defaultMediaDir: DEFAULT_MEDIA_DIR,
+        extraMediaDirs: appState.extraMediaDirs || []
+      }
+    });
+  }
 });
 
 app.post('/api/scan', async (_req, res) => {
-  refreshLocalLibrary();
-  await refreshDriveLibrary(true);
-  const series = getMergedCatalog();
-  res.json({
-    ok: true,
-    scannedCount: cachedScan.seriesList.length + cachedDrive.seriesList.length,
-    series
-  });
+  try {
+    refreshLocalLibrary();
+    await refreshDriveLibrary(true);
+    const series = getMergedCatalog();
+    res.json({
+      ok: true,
+      scannedCount: cachedScan.seriesList.length + cachedDrive.seriesList.length,
+      series
+    });
+  } catch (err) {
+    console.error('❌ Error en /api/scan:', err?.message || err);
+    res.status(500).json({ error: 'Error al re-escanear biblioteca' });
+  }
 });
 
 app.get('/api/media-info/:epId', async (req, res) => {
@@ -624,10 +654,9 @@ app.get('/stream/:epId', async (req, res) => {
 
       if (upstream.body) {
         const nodeStream = Readable.fromWeb(upstream.body);
-        nodeStream.on('error', () => {
-          if (!res.writableEnded) res.end();
+        pipeline(nodeStream, res, () => {
+          // Ignorar cierres prematuros normales cuando el reproductor adelanta o cierra el video
         });
-        nodeStream.pipe(res);
       } else {
         res.end();
       }
@@ -949,6 +978,15 @@ function getLatestMtime(dirPath) {
 
 function ensureFreshFrontendBuild() {
   const distIndex = path.join(DIST_DIR, 'index.html');
+  // En servidores en la nube (Render/Docker), el build ya se ejecutó en la fase de compilación:
+  // jamás recompilar en el arranque para que el puerto abra en <100ms y nunca dé 502 Bad Gateway.
+  if (
+    fs.existsSync(distIndex) &&
+    (process.env.RENDER || process.env.NODE_ENV === 'production' || process.env.LOCAL_MEDIA_ENABLED === 'false')
+  ) {
+    return;
+  }
+
   const distMtime = fs.existsSync(distIndex) ? fs.statSync(distIndex).mtimeMs : 0;
   const srcMtime = getLatestMtime(SRC_DIR);
 
