@@ -574,10 +574,10 @@ textarea {
   border-radius: 999px;
 }
 
-/* Tarjetas diferenciadas: Película (Turquesa) vs Serie (Esmeralda) */
+/* Tarjetas diferenciadas: Póster Vertical 2:3 estilo Netflix/Max y 16:9 para Continuar Viendo */
 .media-card {
   position: relative;
-  flex: 0 0 280px;
+  flex: 0 0 200px;
   border-radius: 10px;
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
@@ -586,6 +586,10 @@ textarea {
   transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
   text-align: left;
   color: var(--text-primary);
+}
+
+.media-card.landscape-card {
+  flex: 0 0 280px;
 }
 
 .media-card.is-series {
@@ -607,10 +611,15 @@ textarea {
   background: #040809;
 }
 
+.media-thumb-wrap.poster-aspect {
+  aspect-ratio: 2 / 3;
+}
+
 .media-thumb {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center top;
 }
 
 .card-play-overlay {
@@ -765,7 +774,7 @@ textarea {
 
 .media-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
   gap: 18px;
 }
 
@@ -1884,7 +1893,11 @@ textarea {
   }
 
   .media-card {
-    flex: 0 0 225px;
+    flex: 0 0 152px;
+  }
+
+  .media-card.landscape-card {
+    flex: 0 0 235px;
   }
 
   .grid-container {
@@ -1892,7 +1905,7 @@ textarea {
   }
 
   .media-grid {
-    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
     gap: 12px;
   }
 

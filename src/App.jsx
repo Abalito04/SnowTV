@@ -516,12 +516,12 @@ export default function App() {
         key={`${prefix}-${item.id}`}
         type="button"
         data-tv-focus="true"
-        className={`media-card ${isMovie ? 'is-movie' : 'is-series'}`}
+        className={`media-card poster-card ${isMovie ? 'is-movie' : 'is-series'}`}
         onClick={() => setDetailSeriesId(item.id)}
       >
-        <div className="media-thumb-wrap">
+        <div className="media-thumb-wrap poster-aspect">
           <img
-            src={apiUrl(item.backdrop || item.poster)}
+            src={apiUrl(item.poster || item.backdrop)}
             alt={item.title}
             className="media-thumb"
             loading="lazy"
@@ -756,7 +756,7 @@ export default function App() {
                         key={`cw-${ep.id}`}
                         type="button"
                         data-tv-focus="true"
-                        className={`media-card ${isMov ? 'is-movie' : 'is-series'}`}
+                        className={`media-card landscape-card ${isMov ? 'is-movie' : 'is-series'}`}
                         onClick={() => handlePlayEpisode(s, ep)}
                       >
                         <div className="media-thumb-wrap">

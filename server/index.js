@@ -14,6 +14,11 @@ import {
   getDriveAuthHeadersAndQuery,
   scanGoogleDriveLibrary
 } from './driveProvider.js';
+import {
+  initMetadataCache,
+  enrichCatalogItems,
+  getCachedMetadataForItem
+} from './metadataEnricher.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -31,6 +36,7 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(UPLOADED_SUBS_DIR, { recursive: true });
 fs.mkdirSync(SUB_CACHE_DIR, { recursive: true });
 fs.mkdirSync(THUMB_CACHE_DIR, { recursive: true });
+initMetadataCache(DATA_DIR);
 
 // Asegurar carpetas claras E:\Peliculas y E:\Series si la unidad E:\ está conectada
 if (fs.existsSync(DEFAULT_MEDIA_DIR)) {
@@ -114,10 +120,11 @@ async function refreshDriveLibrary(force = false) {
   if (driveScanInFlight) return driveScanInFlight;
 
   driveScanInFlight = scanGoogleDriveLibrary()
-    .then((result) => {
+    .then(async (result) => {
       cachedDrive = result;
       lastDriveScanTime = Date.now();
       console.log(`☁️  Google Drive escaneado: ${result.seriesList.length} título(s) encontrados.`);
+      await enrichCatalogItems(result.seriesList);
       return result;
     })
     .catch((err) => {
@@ -132,10 +139,16 @@ async function refreshDriveLibrary(force = false) {
 }
 
 refreshLocalLibrary();
+if (cachedScan.seriesList.length > 0) {
+  enrichCatalogItems(cachedScan.seriesList).catch(() => {});
+}
 refreshDriveLibrary(true);
 
 function refreshLibrary() {
   refreshLocalLibrary();
+  if (cachedScan.seriesList.length > 0) {
+    enrichCatalogItems(cachedScan.seriesList).catch(() => {});
+  }
   return cachedScan;
 }
 
@@ -144,20 +157,36 @@ async function getMergedCatalogAsync() {
     refreshLocalLibrary();
   }
   await refreshDriveLibrary(false);
+  const allRaw = [...cachedDrive.seriesList, ...cachedScan.seriesList];
+  if (allRaw.length > 0) {
+    await enrichCatalogItems(allRaw);
+  }
   return getMergedCatalog();
+}
+
+function applySmartMetadata(item) {
+  const meta = getCachedMetadataForItem(item);
+  const override = appState.seriesOverrides[item.id] || {};
+  return {
+    ...item,
+    ...(meta?.year ? { year: meta.year } : {}),
+    ...(meta?.synopsis && !item.synopsis ? { synopsis: meta.synopsis } : {}),
+    ...(meta?.poster ? { poster: meta.poster } : {}),
+    ...(meta?.backdrop ? { backdrop: meta.backdrop } : {}),
+    ...override,
+    seasons: item.seasons
+  };
 }
 
 function getMergedCatalog() {
   const combined = [];
 
   for (const s of cachedDrive.seriesList) {
-    const override = appState.seriesOverrides[s.id] || {};
-    combined.push({ ...s, ...override, seasons: s.seasons });
+    combined.push(applySmartMetadata(s));
   }
 
   for (const s of cachedScan.seriesList) {
-    const override = appState.seriesOverrides[s.id] || {};
-    combined.push({ ...s, ...override, seasons: s.seasons });
+    combined.push(applySmartMetadata(s));
   }
 
   for (const cs of appState.customSeries || []) {

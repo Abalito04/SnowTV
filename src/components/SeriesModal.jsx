@@ -421,9 +421,9 @@ export default function SeriesModal({
                         className="media-card"
                         onClick={() => onSelectOtherSeries?.(rel.id)}
                       >
-                        <div className="media-thumb-wrap">
+                        <div className="media-thumb-wrap poster-aspect">
                           <img
-                            src={apiUrl(rel.backdrop || rel.poster)}
+                            src={apiUrl(rel.poster || rel.backdrop)}
                             alt={rel.title}
                             className="media-thumb"
                           />
