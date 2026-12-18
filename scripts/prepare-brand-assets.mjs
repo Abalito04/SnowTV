@@ -40,11 +40,14 @@ if (!iconSrc) {
 
 console.log('🎨 Generando íconos HD, Banner Android TV 16:9 y Splash grande sin márgenes muertos...');
 
-// 1. Íconos Android Adaptive + Legacy: recortamos el exceso de margen negro exterior de icon.jpeg
-//    para que el copo + "SnowTV" llenen bien el ícono del celular sin verse chicos ni recortados.
+// 1. Ícono del Celular (Adaptive + Legacy) y Favicon:
+//    Enfocamos directo el copo de cristal 3D con el botón Play central de icon.jpeg (sin el texto de abajo,
+//    ya que Android escribe "SnowTV" debajo del ícono), logrando que el símbolo se vea 3x más grande y súper nítido.
+const ICON_SYMBOL_CROP = 'crop=iw*0.292:ih*0.292:iw*0.354:ih*0.308';
+
 runFfmpeg(
   iconSrc,
-  'crop=iw*0.56:ih*0.56,scale=640:640:force_original_aspect_ratio=decrease:flags=lanczos,pad=1024:1024:(ow-iw)/2:(oh-ih)/2:black',
+  `${ICON_SYMBOL_CROP},scale=660:660:force_original_aspect_ratio=decrease:flags=lanczos,pad=1024:1024:(ow-iw)/2:(oh-ih)/2:black`,
   path.join(RES_DIR, 'icon-foreground.png')
 );
 
@@ -56,20 +59,20 @@ runFfmpeg(
 
 runFfmpeg(
   iconSrc,
-  'crop=iw*0.56:ih*0.56,scale=860:860:force_original_aspect_ratio=decrease:flags=lanczos,pad=1024:1024:(ow-iw)/2:(oh-ih)/2:black',
+  `${ICON_SYMBOL_CROP},scale=880:880:force_original_aspect_ratio=decrease:flags=lanczos,pad=1024:1024:(ow-iw)/2:(oh-ih)/2:black`,
   path.join(RES_DIR, 'icon-only.png')
 );
 
 runFfmpeg(
   iconSrc,
-  'crop=iw*0.56:ih*0.56,scale=720:720:force_original_aspect_ratio=decrease:flags=lanczos,pad=1024:1024:(ow-iw)/2:(oh-ih)/2:black',
+  `${ICON_SYMBOL_CROP},scale=720:720:force_original_aspect_ratio=decrease:flags=lanczos,pad=1024:1024:(ow-iw)/2:(oh-ih)/2:black`,
   path.join(RES_DIR, 'icon.png')
 );
 
-// 2. Splash nativo Android 12/13/14+: recortamos el margen negro sobrante para aprovechar al 100% el círculo central de Android 12
+// 2. Splash nativo Android 12/13/14+: recorte exacto al borde del logo completo para llenar al 100% el círculo central de arranque
 runFfmpeg(
   iconSrc,
-  'crop=iw*0.52:ih*0.52,scale=576:576:force_original_aspect_ratio=decrease:flags=lanczos,pad=864:864:(ow-iw)/2:(oh-ih)/2:black',
+  'crop=iw*0.41:ih*0.41:iw*0.295:ih*0.298,scale=576:576:force_original_aspect_ratio=decrease:flags=lanczos,pad=864:864:(ow-iw)/2:(oh-ih)/2:black',
   path.join(RES_DIR, 'splash-android12.png')
 );
 
@@ -100,7 +103,7 @@ fs.copyFileSync(path.join(RES_DIR, 'splash.png'), path.join(RES_DIR, 'splash-dar
 // 5. Recursos HD para el Favicon y la Pantalla de Carga Animada (Smart TV + Celular + Web)
 runFfmpeg(
   iconSrc,
-  'crop=iw*0.56:ih*0.56,scale=192:192:force_original_aspect_ratio=decrease:flags=lanczos,pad=192:192:(ow-iw)/2:(oh-ih)/2:black',
+  `${ICON_SYMBOL_CROP},scale=180:180:force_original_aspect_ratio=decrease:flags=lanczos,pad=192:192:(ow-iw)/2:(oh-ih)/2:black`,
   path.join(PUBLIC_DIR, 'favicon.png')
 );
 
