@@ -954,6 +954,10 @@ function ensureFreshFrontendBuild() {
 
   if (srcMtime > distMtime) {
     console.log('⚡ Actualizando interfaz visual de SnowTV (compilando cambios nuevos)...');
+    const brandScript = path.join(PROJECT_ROOT, 'scripts', 'prepare-brand-assets.mjs');
+    if (fs.existsSync(brandScript)) {
+      spawnSync(process.execPath, [brandScript], { cwd: PROJECT_ROOT, stdio: 'inherit' });
+    }
     const viteBin = path.join(PROJECT_ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
     if (fs.existsSync(viteBin)) {
       spawnSync(process.execPath, [viteBin, 'build'], {

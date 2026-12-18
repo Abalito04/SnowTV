@@ -1797,6 +1797,73 @@ textarea {
   }
 }
 
+/* Pantalla de Carga Cinematográfica SnowTV (Transición sin cortes desde el Splash Nativo de Android/TV) */
+.snow-boot-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 250;
+  background: #000000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.snow-boot-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  animation: bootFadeIn 0.35s ease-out;
+}
+
+.snow-boot-logo {
+  width: min(440px, 82vw);
+  height: auto;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+}
+
+.snow-boot-bar {
+  width: min(210px, 56vw);
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(0, 229, 255, 0.14);
+  overflow: hidden;
+  position: relative;
+}
+
+.snow-boot-bar-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 45%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #00e5ff, #00f5d4, #00e676, transparent);
+  animation: bootBarSlide 1.35s ease-in-out infinite;
+}
+
+@keyframes bootBarSlide {
+  0% {
+    left: -45%;
+  }
+  100% {
+    left: 100%;
+  }
+}
+
+@keyframes bootFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 /* Pantallas medianas y Smart TVs con escalado 720p/1080p (ej. 853x480 o 960x540 CSS px) */
 @media (max-width: 1180px) and (min-width: 721px) {
   .navbar-left {

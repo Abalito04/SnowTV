@@ -7,3 +7,14 @@ media/*
 !media/COMO_AGREGAR_TUS_SERIES.txt
 *.apk
 *.log
+public/favicon.png
+public/brand-splash.png
+resources/icon.png
+resources/icon-only.png
+resources/icon-foreground.png
+resources/icon-background.png
+resources/splash.png
+resources/splash-dark.png
+resources/splash-android12.png
+resources/tv-banner-640x360.png
+resources/tv-banner-960x540.png

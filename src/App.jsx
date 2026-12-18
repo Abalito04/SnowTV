@@ -753,8 +753,17 @@ export default function App() {
       />
 
       {loading ? (
-        <div style={{ padding: '150px 4%', textAlign: 'center', color: '#94b8b3' }}>
-          Cargando catálogo de SnowTV...
+        <div className="snow-boot-screen">
+          <div className="snow-boot-content">
+            <img
+              src={apiUrl('/brand-splash.png')}
+              alt="SnowTV"
+              className="snow-boot-logo"
+            />
+            <div className="snow-boot-bar">
+              <div className="snow-boot-bar-fill" />
+            </div>
+          </div>
         </div>
       ) : series.length === 0 ? (
         <div className="grid-container" style={{ textAlign: 'center', paddingTop: 150 }}>
