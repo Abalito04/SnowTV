@@ -82,8 +82,12 @@ export default function App() {
   const [activePlayer, setActivePlayer] = useState(null);
   const [heroIndex, setHeroIndex] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
+  const [exitToastVisible, setExitToastVisible] = useState(false);
   const syncingFromPopstateRef = useRef(false);
   const initialRouteAppliedRef = useRef(false);
+  const lastBackHandledAtRef = useRef(0);
+  const exitConfirmUntilRef = useRef(0);
+  const exitToastTimerRef = useRef(null);
 
   const applyRouteFromUrl = (catalogList) => {
     const pathname = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
@@ -222,27 +226,78 @@ export default function App() {
     setHeroIndex(0);
   }, [activeView]);
 
-  useSpatialNav({
-    disabled: Boolean(activePlayer),
-    onBack: () => {
-      if (detailSeriesId) {
-        setDetailSeriesId(null);
-        return true;
-      }
-      if (libraryModalTab) {
-        setLibraryModalTab(null);
-        return true;
-      }
-      if (searchQuery) {
-        setSearchQuery('');
-        return true;
-      }
-      if (activeView !== 'home') {
-        setActiveView('home');
-        return true;
-      }
+  // Manejador universal por capas del botón "Atrás" (Control remoto Android TV, gesto Atrás de celular y tecla Esc)
+  const handleGlobalBack = (fromNativeAndroid = false) => {
+    const now = Date.now();
+    // Evitar doble disparo si un control remoto envía keydown y OnBackPressed al mismo tiempo (< 220ms)
+    if (now - lastBackHandledAtRef.current < 220) {
+      return true;
+    }
+    lastBackHandledAtRef.current = now;
+
+    // 1. Si el reproductor está abierto: cierra primero Subtítulos/Episodios/Transmitir y recién después el video
+    if (typeof window.__SNOWTV_PLAYER_BACK__ === 'function') {
+      return Boolean(window.__SNOWTV_PLAYER_BACK__());
+    }
+    if (activePlayer) {
+      setActivePlayer(null);
+      return true;
+    }
+
+    // 2. Si hay una ficha de película/serie abierta: cerrar modal
+    if (detailSeriesId) {
+      setDetailSeriesId(null);
+      return true;
+    }
+
+    // 3. Si el modal de configuración está abierto: cerrarlo
+    if (libraryModalTab) {
+      setLibraryModalTab(null);
+      return true;
+    }
+
+    // 4. Si hay una búsqueda activa: limpiar búsqueda
+    if (searchQuery) {
+      setSearchQuery('');
+      return true;
+    }
+
+    // 5. Si está en otra pestaña (Películas, Series, Categorías, Mi Lista): volver a Inicio
+    if (activeView !== 'home') {
+      setActiveView('home');
+      return true;
+    }
+
+    if (!fromNativeAndroid && !isNativeApp()) {
       return false;
     }
+
+    // 6. En Inicio (APK TV / Celular): pedir segunda pulsación de "Atrás" para no cerrar la app por accidente
+    if (now < exitConfirmUntilRef.current) {
+      exitConfirmUntilRef.current = 0;
+      setExitToastVisible(false);
+      return false; // Permite a MainActivity.java cerrar la app limpiamente
+    }
+
+    exitConfirmUntilRef.current = now + 2600;
+    setExitToastVisible(true);
+    if (exitToastTimerRef.current) clearTimeout(exitToastTimerRef.current);
+    exitToastTimerRef.current = setTimeout(() => {
+      setExitToastVisible(false);
+    }, 2600);
+    return true;
+  };
+
+  useEffect(() => {
+    window.__SNOWTV_HANDLE_BACK__ = handleGlobalBack;
+    return () => {
+      delete window.__SNOWTV_HANDLE_BACK__;
+    };
+  });
+
+  useSpatialNav({
+    disabled: Boolean(activePlayer),
+    onBack: handleGlobalBack
   });
 
   const detailSeries = useMemo(
@@ -1099,6 +1154,30 @@ export default function App() {
           onSaveProgress={handleSaveProgress}
           onClearProgress={handleClearProgress}
         />
+      )}
+
+      {exitToastVisible && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: 32,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 300,
+            padding: '11px 22px',
+            borderRadius: 999,
+            background: 'rgba(4, 12, 14, 0.96)',
+            border: '1px solid rgba(0, 245, 212, 0.5)',
+            color: '#f0fdf9',
+            fontSize: '0.92rem',
+            fontWeight: 700,
+            boxShadow: '0 14px 36px rgba(0, 0, 0, 0.9)',
+            pointerEvents: 'none',
+            whiteSpace: 'nowrap'
+          }}
+        >
+          Presioná Atrás otra vez para salir de SnowTV
+        </div>
       )}
     </div>
   );

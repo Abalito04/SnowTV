@@ -87,4 +87,62 @@ if (!manifest.includes('android.intent.category.LEANBACK_LAUNCHER')) {
 }
 
 fs.writeFileSync(MANIFEST_PATH, manifest, 'utf-8');
-console.log('✅ AndroidManifest.xml y banner de Android TV configurados correctamente para SnowTV.');
+
+// 3. Configurar MainActivity.java para interceptar el botón físico "Atrás" del control remoto de Android TV y celular
+//    sin cerrar la app de golpe cuando el usuario solo quiere cerrar Subtítulos, el Reproductor o una Ficha.
+const MAIN_ACTIVITY_PATH = path.join(
+  ROOT,
+  'android',
+  'app',
+  'src',
+  'main',
+  'java',
+  'com',
+  'snowtv',
+  'app',
+  'MainActivity.java'
+);
+
+if (!fs.existsSync(MAIN_ACTIVITY_PATH)) {
+  console.error('No se encontró MainActivity.java en:', MAIN_ACTIVITY_PATH);
+  process.exit(1);
+}
+
+const mainActivityJava = `package com.snowtv.app;
+
+import android.os.Bundle;
+import android.webkit.WebView;
+import androidx.activity.OnBackPressedCallback;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                final WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+                if (webView == null) {
+                    finish();
+                    return;
+                }
+
+                webView.evaluateJavascript(
+                    "(function(){ try { return window.__SNOWTV_HANDLE_BACK__ ? Boolean(window.__SNOWTV_HANDLE_BACK__(true)) : false; } catch(e) { return false; } })()",
+                    value -> {
+                        if ("true".equals(value)) {
+                            return;
+                        }
+                        finish();
+                    }
+                );
+            }
+        });
+    }
+}
+`;
+
+fs.writeFileSync(MAIN_ACTIVITY_PATH, mainActivityJava, 'utf-8');
+console.log('✅ AndroidManifest.xml, MainActivity (botón Atrás TV) y banner configurados correctamente.');

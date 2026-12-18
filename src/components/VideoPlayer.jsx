@@ -544,22 +544,37 @@ export default function VideoPlayer({
     });
   }, []);
 
+  const handlePlayerBack = () => {
+    if (avMenuOpen) {
+      setAvMenuOpen(false);
+      return true;
+    }
+    if (epMenuOpen) {
+      setEpMenuOpen(false);
+      return true;
+    }
+    if (castMenuOpen) {
+      setCastMenuOpen(false);
+      return true;
+    }
+    onClose();
+    return true;
+  };
+
+  // Registrar el manejador del reproductor para el botón físico "Atrás" de Android TV / Celular
+  useEffect(() => {
+    window.__SNOWTV_PLAYER_BACK__ = handlePlayerBack;
+    return () => {
+      delete window.__SNOWTV_PLAYER_BACK__;
+    };
+  });
+
   useSpatialNav({
     onBack: () => {
-      if (avMenuOpen) {
-        setAvMenuOpen(false);
-        return true;
+      if (window.__SNOWTV_HANDLE_BACK__) {
+        return window.__SNOWTV_HANDLE_BACK__();
       }
-      if (epMenuOpen) {
-        setEpMenuOpen(false);
-        return true;
-      }
-      if (castMenuOpen) {
-        setCastMenuOpen(false);
-        return true;
-      }
-      onClose();
-      return true;
+      return handlePlayerBack();
     },
     customKeyHandler: (e) => {
       const isBack =
