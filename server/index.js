@@ -237,6 +237,9 @@ function getLocalNetworkUrls(port) {
 const MIME_BY_EXT = {
   '.mp4': 'video/mp4',
   '.m4v': 'video/mp4',
+  '.m4a': 'audio/mp4',
+  '.aac': 'audio/aac',
+  '.mp3': 'audio/mpeg',
   '.webm': 'video/webm',
   '.ogg': 'video/ogg',
   '.mkv': 'video/x-matroska',
@@ -334,10 +337,17 @@ app.get('/api/media-info/:epId', async (req, res) => {
       ...uploaded.map((u) => ({ id: u.id, title: u.title }))
     ];
     const extraAudios = (driveEntry.externalAudios || []).filter((a) => Boolean(a.streamUrl));
+    const extraHasSpanish = extraAudios.some((a) =>
+      /espa[ñn]ol|latino|castellano/i.test(a.title || '')
+    );
     const audioTracks =
       extraAudios.length > 0
         ? [
-            { index: 0, lang: 'spa', title: 'Audio Principal (MP4)' },
+            {
+              index: 0,
+              lang: extraHasSpanish ? 'und' : 'spa',
+              title: 'Audio Principal (del MP4)'
+            },
             ...extraAudios.map((a, idx) => ({
               index: idx + 1,
               id: a.id,
@@ -597,26 +607,21 @@ app.post('/api/favorites/:seriesId', (req, res) => {
 });
 
 app.get('/stream/:epId', async (req, res) => {
-  if (req.params.epId.startsWith('gdep-') && cachedDrive.driveEpisodeMap.size === 0) {
+  if (
+    (req.params.epId.startsWith('gdep-') || req.params.epId.startsWith('gdaud-')) &&
+    cachedDrive.driveEpisodeMap.size === 0
+  ) {
     await refreshDriveLibrary(false);
   }
-  // Caso 1: Streaming desde Google Drive
+  // Caso 1: Streaming desde Google Drive API v3 con bloques HTTP 206 Partial Content (3 MB en Vercel bajo el límite de 4.5 MB, 8 MB local)
   const driveEntry = cachedDrive.driveEpisodeMap.get(req.params.epId);
   if (driveEntry) {
     const cfg = getDriveConfig();
     if (!cfg.enabled) return res.status(503).send('Google Drive no configurado.');
 
-    // Con API Key redirigimos directo a los servidores CDN de Google Drive (0 MB de ancho de banda gastado en el servidor!)
-    if (cfg.apiKey && req.query.proxy !== '1') {
-      const directUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveEntry.driveFileId)}?alt=media&acknowledgeAbuse=true&supportsAllDrives=true&key=${encodeURIComponent(cfg.apiKey)}`;
-      res.setHeader('Cache-Control', 'no-store');
-      return res.redirect(307, directUrl);
-    }
-
     const forcedContentType = MIME_BY_EXT[driveEntry.ext] || driveEntry.mimeType || 'video/mp4';
     const totalSize = Number(driveEntry.size) || 0;
 
-    // Responder peticiones HEAD al instante (muy común en Android TV / celulares antes de dar play)
     if (req.method === 'HEAD' && totalSize > 0) {
       res.writeHead(200, {
         'Content-Type': forcedContentType,
@@ -632,8 +637,8 @@ app.get('/stream/:epId', async (req, res) => {
     try {
       const { headers, querySuffix } = await getDriveAuthHeadersAndQuery(cfg);
 
-      // Dividir rangos abiertos (bytes=0-) en bloques limpios de 8 MB para arranque instantáneo en Render
-      const CHUNK_SIZE = 8 * 1024 * 1024;
+      // En Vercel Serverless el límite de respuesta por invocación es 4.5 MB -> bloques limpios de 3 MB (206 Partial Content)
+      const CHUNK_SIZE = IS_VERCEL ? 3 * 1024 * 1024 : 8 * 1024 * 1024;
       if (req.headers.range && totalSize > 0) {
         const parts = req.headers.range.replace(/bytes=/, '').split('-');
         const start = Math.max(0, parseInt(parts[0], 10) || 0);
@@ -646,9 +651,15 @@ app.get('/stream/:epId', async (req, res) => {
         }
         headers.Range = `bytes=${start}-${end}`;
       } else if (req.headers.range) {
-        headers.Range = req.headers.range;
+        const parts = req.headers.range.replace(/bytes=/, '').split('-');
+        const start = Math.max(0, parseInt(parts[0], 10) || 0);
+        const requestedEnd = parts[1] ? parseInt(parts[1], 10) : start + CHUNK_SIZE - 1;
+        const end = Math.min(requestedEnd, start + CHUNK_SIZE - 1);
+        headers.Range = `bytes=${start}-${end}`;
       } else if (totalSize > 0) {
         headers.Range = `bytes=0-${Math.min(CHUNK_SIZE - 1, totalSize - 1)}`;
+      } else {
+        headers.Range = `bytes=0-${CHUNK_SIZE - 1}`;
       }
 
       const driveUrl = `https://www.googleapis.com/drive/v3/files/${driveEntry.driveFileId}?alt=media&acknowledgeAbuse=true&supportsAllDrives=true${querySuffix}`;
@@ -670,24 +681,35 @@ app.get('/stream/:epId', async (req, res) => {
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Expose-Headers': 'Content-Range, Content-Length, Accept-Ranges'
       };
-      if (upstream.headers.get('content-length')) {
-        outHeaders['Content-Length'] = upstream.headers.get('content-length');
-      }
       if (upstream.headers.get('content-range')) {
         outHeaders['Content-Range'] = upstream.headers.get('content-range');
       }
 
-      res.writeHead(upstream.status, outHeaders);
       if (req.method === 'HEAD') {
+        if (upstream.headers.get('content-length')) {
+          outHeaders['Content-Length'] = upstream.headers.get('content-length');
+        }
+        res.writeHead(upstream.status, outHeaders);
         controller.abort();
         return res.end();
       }
 
+      // En Vercel enviamos el bloque de 3 MB completo con Content-Length exacto (evita cortes de chunked encoding en Lambda)
+      if (IS_VERCEL) {
+        const buf = Buffer.from(await upstream.arrayBuffer());
+        outHeaders['Content-Length'] = String(buf.length);
+        res.writeHead(upstream.status, outHeaders);
+        return res.end(buf);
+      }
+
+      if (upstream.headers.get('content-length')) {
+        outHeaders['Content-Length'] = upstream.headers.get('content-length');
+      }
+      res.writeHead(upstream.status, outHeaders);
+
       if (upstream.body) {
         const nodeStream = Readable.fromWeb(upstream.body);
-        pipeline(nodeStream, res, () => {
-          // Ignorar cierres prematuros normales cuando el reproductor adelanta o cierra el video
-        });
+        pipeline(nodeStream, res, () => {});
       } else {
         res.end();
       }

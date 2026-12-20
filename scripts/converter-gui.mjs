@@ -187,7 +187,10 @@ function cleanAudioTag(rawTitle = '', fallbackIdx = 1) {
     .replace(/\s+/g, '_');
 }
 
-function convertSingleItem(item, { overwrite = false, separateExtraAudio = true } = {}) {
+function convertSingleItem(
+  item,
+  { overwrite = false, separateExtraAudio = true, onlyAudioM4a = false } = {}
+) {
   return new Promise((resolve) => {
     const baseName = path.parse(item.filename).name;
     const targetFolder = item.relativeSubdir
@@ -196,6 +199,75 @@ function convertSingleItem(item, { overwrite = false, separateExtraAudio = true 
 
     fs.mkdirSync(targetFolder, { recursive: true });
     const outMp4 = path.join(targetFolder, `${baseName}.mp4`);
+
+    // Modo ultrarrápido: solo extraer los .m4a de pistas secundarias para .MP4 que ya fueron convertidos y subidos a Google Drive.
+    // En un .MP4 ya subido a Drive, el navegador reproduce siempre la pista 0 (idx === 0), así que extraemos todas las pistas idx > 0!
+    if (onlyAudioM4a) {
+      (async () => {
+        const isAlreadyMp4 = path.extname(item.fullPath).toLowerCase() === '.mp4';
+        const extraAudios = isAlreadyMp4
+          ? item.audioTracks.filter((_, idx) => idx > 0)
+          : item.audioTracks.filter((_, idx) => idx !== item.selectedAudioIdx);
+
+        if (extraAudios.length === 0) {
+          item.status = 'skipped';
+          item.progress = 100;
+          item.message = 'Tiene 1 sola pista de audio adentro (no hay pistas extra para separar)';
+          return resolve();
+        }
+
+        item.status = 'converting';
+        item.progress = 15;
+        const usedTags = new Set();
+
+        for (let aIdx = 0; aIdx < extraAudios.length; aIdx++) {
+          if (activeJob.cancelRequested) break;
+          const track = extraAudios[aIdx];
+          let tag = cleanAudioTag(track.title, aIdx + 2);
+          if (usedTags.has(tag.toLowerCase())) tag = `${tag}_${aIdx + 2}`;
+          usedTags.add(tag.toLowerCase());
+
+          const outM4a = path.join(targetFolder, `${baseName}.audio.${tag}.m4a`);
+          if (!overwrite && fs.existsSync(outM4a)) continue;
+
+          item.progress = Math.round(((aIdx + 0.5) / extraAudios.length) * 100);
+          item.message = `Extrayendo pista secundaria (${track.title}) a .m4a...`;
+
+          const audioCodecArgs =
+            track.codec === 'aac'
+              ? ['-c:a', 'copy']
+              : ['-c:a', 'aac', '-ac', '2', '-b:a', '160k'];
+
+          await new Promise((resAud) => {
+            const audProc = spawn(ffmpegPath, [
+              '-hide_banner',
+              '-loglevel',
+              'error',
+              '-y',
+              '-i',
+              item.fullPath,
+              '-vn',
+              '-map',
+              track.streamId,
+              ...audioCodecArgs,
+              '-movflags',
+              '+faststart',
+              outM4a
+            ]);
+            activeJob.proc = audProc;
+            audProc.on('close', resAud);
+            audProc.on('error', resAud);
+          });
+        }
+
+        activeJob.proc = null;
+        item.status = 'done';
+        item.progress = 100;
+        item.message = '¡Audios .M4A listos! Subí solo los .m4a a Drive en la misma carpeta de tus .mp4';
+        resolve();
+      })();
+      return;
+    }
 
     if (!overwrite && fs.existsSync(outMp4)) {
       item.status = 'skipped';
@@ -539,15 +611,21 @@ app.post('/api/clear', (_req, res) => {
 });
 
 app.post('/api/start', (req, res) => {
-  const { overwrite = false, separateExtraAudio = true } = req.body || {};
+  const { overwrite = false, separateExtraAudio = true, onlyAudioM4a = false } = req.body || {};
   for (const it of items.values()) {
-    if (it.selected && (it.status === 'error' || it.status === 'skipped' || (overwrite && it.status === 'done'))) {
+    if (
+      it.selected &&
+      (it.status === 'error' ||
+        it.status === 'skipped' ||
+        onlyAudioM4a ||
+        (overwrite && it.status === 'done'))
+    ) {
       it.status = 'pending';
       it.progress = 0;
       it.message = '';
     }
   }
-  processQueue({ overwrite, separateExtraAudio });
+  processQueue({ overwrite, separateExtraAudio, onlyAudioM4a });
   res.json({ ok: true });
 });
 
@@ -731,11 +809,15 @@ const HTML_UI = `<!DOCTYPE html>
         </label>
         <label class="chk">
           <input type="checkbox" id="chkSeparateAudio" checked />
-          Separar otros idiomas de audio en .M4A (para elegir idioma en SnowTV)
+          Separar otros idiomas de audio en .M4A
+        </label>
+        <label class="chk" style="color:#67e8f9;">
+          <input type="checkbox" id="chkOnlyM4a" />
+          🔊 Solo extraer .M4A (para pelis cuyo .MP4 ya subiste a Drive)
         </label>
         <label class="chk">
           <input type="checkbox" id="chkOverwrite" />
-          Sobrescribir si el .MP4 ya existe
+          Sobrescribir si ya existe
         </label>
       </div>
       <div id="counterText">0 archivos en lista</div>
@@ -916,7 +998,8 @@ const HTML_UI = `<!DOCTYPE html>
     async function startConversion() {
       const overwrite = document.getElementById('chkOverwrite').checked;
       const separateExtraAudio = document.getElementById('chkSeparateAudio').checked;
-      await api('/api/start', { overwrite, separateExtraAudio });
+      const onlyAudioM4a = document.getElementById('chkOnlyM4a').checked;
+      await api('/api/start', { overwrite, separateExtraAudio, onlyAudioM4a });
       await refresh();
     }
 

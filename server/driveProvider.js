@@ -179,7 +179,12 @@ function buildExternalAudioLabel(videoBase, audioFilename) {
     .trim();
 }
 
-function findMatchingDriveAudios(siblingFiles, videoFilename, config, singleMovieFolder = false) {
+function findMatchingDriveAudios(
+  siblingFiles,
+  videoFilename,
+  driveEpisodeMap,
+  singleMovieFolder = false
+) {
   const videoBase = path.parse(videoFilename).name;
   const lowerVideoBase = videoBase.toLowerCase();
   const audios = [];
@@ -197,16 +202,24 @@ function findMatchingDriveAudios(siblingFiles, videoFilename, config, singleMovi
       audBase.startsWith(lowerVideoBase + '_') ||
       audBase.startsWith(lowerVideoBase + '-')
     ) {
-      const directAudioUrl = config.apiKey
-        ? `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?alt=media&acknowledgeAbuse=true&supportsAllDrives=true&key=${encodeURIComponent(config.apiKey)}`
-        : null;
+      const audId = `gdaud-${f.id}`;
+      driveEpisodeMap.set(audId, {
+        driveFileId: f.id,
+        filename: f.name,
+        ext,
+        mimeType: f.mimeType || 'audio/mp4',
+        size: Number(f.size) || 0,
+        duration: 0,
+        externalSubs: [],
+        externalAudios: []
+      });
 
       audios.push({
-        id: `gdaud-${f.id}`,
+        id: audId,
         driveFileId: f.id,
         filename: f.name,
         title: buildExternalAudioLabel(videoBase, f.name),
-        streamUrl: directAudioUrl
+        streamUrl: `/stream/${audId}`
       });
     }
   }
@@ -290,7 +303,7 @@ export async function scanGoogleDriveLibrary() {
     const externalAudios = findMatchingDriveAudios(
       siblingFiles,
       videoFile.name,
-      config,
+      driveEpisodeMap,
       singleMovieFolder
     );
 
@@ -314,10 +327,6 @@ export async function scanGoogleDriveLibrary() {
       cleanCat && cleanCat.toLowerCase() !== 'películas' && cleanCat.toLowerCase() !== 'peliculas'
         ? ['Películas', cleanCat]
         : ['Películas'];
-
-    const directStreamUrl = config.apiKey
-      ? `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(videoFile.id)}?alt=media&acknowledgeAbuse=true&supportsAllDrives=true&key=${encodeURIComponent(config.apiKey)}`
-      : `/stream/${epId}`;
 
     seriesList.push({
       id: movieId,
@@ -354,8 +363,7 @@ export async function scanGoogleDriveLibrary() {
               durationSeconds: Math.round(durationSec),
               durationLabel,
               thumbnail: backdrop,
-              streamUrl: directStreamUrl,
-              fallbackStreamUrl: `/stream/${epId}`,
+              streamUrl: `/stream/${epId}`,
               subtitleUrl:
                 externalSubs.length > 0 ? `/subtitles/${epId}?extId=${externalSubs[0].id}` : null
             }
@@ -446,7 +454,7 @@ export async function scanGoogleDriveLibrary() {
           : 0;
         const durationLabel = formatDurationLabel(durationSec);
         const externalSubs = findMatchingDriveSubs(folderItems, vf.name, false);
-        const externalAudios = findMatchingDriveAudios(folderItems, vf.name, config, false);
+        const externalAudios = findMatchingDriveAudios(folderItems, vf.name, driveEpisodeMap, false);
 
         driveEpisodeMap.set(epId, {
           driveFileId: vf.id,
@@ -460,9 +468,6 @@ export async function scanGoogleDriveLibrary() {
         });
 
         const thumb = registerThumb(vf);
-        const directEpStreamUrl = config.apiKey
-          ? `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(vf.id)}?alt=media&acknowledgeAbuse=true&supportsAllDrives=true&key=${encodeURIComponent(config.apiKey)}`
-          : `/stream/${epId}`;
 
         episodesRaw.push({
           id: epId,
@@ -475,8 +480,7 @@ export async function scanGoogleDriveLibrary() {
           durationSeconds: Math.round(durationSec),
           durationLabel,
           thumbnail: thumb || backdropUrl || posterUrl,
-          streamUrl: directEpStreamUrl,
-          fallbackStreamUrl: `/stream/${epId}`,
+          streamUrl: `/stream/${epId}`,
           subtitleUrl:
             externalSubs.length > 0 ? `/subtitles/${epId}?extId=${externalSubs[0].id}` : null
         });
