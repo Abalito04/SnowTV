@@ -161,6 +161,8 @@ export default function VideoPlayer({
   const [probeReady, setProbeReady] = useState(isDirectMp4);
   const [seekState, setSeekState] = useState({ requestedStart: 0, actualStart: 0 });
   const [selectedAudioIdx, setSelectedAudioIdx] = useState(0);
+  const [extAudioReady, setExtAudioReady] = useState(false);
+  const extAudioReadyRef = useRef(false);
   const activeExternalAudio =
     mediaInfo?.audioTracks?.find((t) => t.index === selectedAudioIdx && Boolean(t.streamUrl)) ||
     null;
@@ -234,7 +236,8 @@ export default function VideoPlayer({
 
   useEffect(() => {
     localStorage.setItem('nx_volume', String(volume));
-    const usingExtAudio = Boolean(activeExternalAudio?.streamUrl);
+    // El audio del MP4 sigue sonando hasta que el .m4a elegido esté cargado y sincronizado (sin silencio al cambiar de idioma)
+    const usingExtAudio = Boolean(activeExternalAudio?.streamUrl) && extAudioReady;
     if (videoRef.current) {
       videoRef.current.volume = volume;
       videoRef.current.muted = usingExtAudio || muted || volume === 0;
@@ -243,13 +246,16 @@ export default function VideoPlayer({
       extAudioRef.current.volume = volume;
       extAudioRef.current.muted = !usingExtAudio || muted || volume === 0;
     }
-  }, [volume, muted, activeExternalAudio?.streamUrl]);
+  }, [volume, muted, activeExternalAudio?.streamUrl, extAudioReady]);
 
   // Sincronización de pista de audio secundaria (.m4a externo en Google Drive) con el video MP4
   useEffect(() => {
     const aud = extAudioRef.current;
     const vid = videoRef.current;
     if (!aud) return;
+
+    extAudioReadyRef.current = false;
+    setExtAudioReady(false);
 
     if (!activeExternalAudio?.streamUrl) {
       aud.pause();
@@ -260,21 +266,51 @@ export default function VideoPlayer({
     }
 
     const targetUrl = apiUrl(activeExternalAudio.streamUrl);
+    let cancelled = false;
+
+    const markReadyWhenPlaying = () => {
+      if (cancelled) return;
+      // Recién ahora silenciamos el video: el .m4a ya está sonando alineado
+      if (vid && Math.abs(aud.currentTime - vid.currentTime) > 0.25) {
+        aud.currentTime = vid.currentTime;
+      }
+      extAudioReadyRef.current = true;
+      setExtAudioReady(true);
+    };
+
+    const startWhenLoaded = () => {
+      if (cancelled) return;
+      if (vid && Number.isFinite(vid.currentTime)) {
+        aud.currentTime = vid.currentTime;
+      }
+      aud.muted = true; // arranca en silencio para evitar doble audio; se activa al confirmar sincronización
+      if (vid && !vid.paused) {
+        aud.play().catch(() => {});
+      }
+    };
+
+    const onSeekedStart = () => {
+      if (cancelled) return;
+      if (!aud.paused || (vid && vid.paused)) markReadyWhenPlaying();
+    };
+
+    aud.addEventListener('loadedmetadata', startWhenLoaded, { once: true });
+    aud.addEventListener('playing', markReadyWhenPlaying, { once: true });
+    aud.addEventListener('seeked', onSeekedStart, { once: true });
+
     if (aud.src !== targetUrl) {
       aud.src = targetUrl;
+      aud.preload = 'auto';
       aud.load();
     }
     aud.volume = volume;
-    aud.muted = muted || volume === 0;
-    if (vid) {
-      vid.muted = true;
-      if (Number.isFinite(vid.currentTime)) {
-        aud.currentTime = vid.currentTime;
-      }
-      if (!vid.paused) {
-        aud.play().catch(() => {});
-      }
-    }
+
+    return () => {
+      cancelled = true;
+      aud.removeEventListener('loadedmetadata', startWhenLoaded);
+      aud.removeEventListener('playing', markReadyWhenPlaying);
+      aud.removeEventListener('seeked', onSeekedStart);
+    };
   }, [activeExternalAudio?.streamUrl, episode.id]);
 
   useEffect(() => {
@@ -468,7 +504,7 @@ export default function VideoPlayer({
 
     const handleLoadedMetadata = () => {
       video.volume = volume;
-      video.muted = Boolean(activeExternalAudio?.streamUrl) || muted || volume === 0;
+      video.muted = (Boolean(activeExternalAudio?.streamUrl) && extAudioReadyRef.current) || muted || volume === 0;
       if (!useRemux) {
         const vidDur = video.duration || 0;
         setDuration(vidDur);

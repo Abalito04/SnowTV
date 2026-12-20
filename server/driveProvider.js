@@ -179,6 +179,27 @@ function buildExternalAudioLabel(videoBase, audioFilename) {
     .trim();
 }
 
+// Devuelve true si el archivo auxiliar (audio/sub) pertenece a ESTE video y no a otro hermano de nombre más largo
+// (ej: "Saga 2.audio.Inglés.m4a" pertenece a "Saga 2.mp4" y NO a "Saga.mp4")
+function ownedByVideo(siblingFiles, videoFilename, auxBaseLower, allowExact = false) {
+  const SEPS = ['.', ' ', '_', '-'];
+  const matchLen = (videoName) => {
+    const base = path.parse(videoName).name.toLowerCase();
+    if (allowExact && auxBaseLower === base) return base.length;
+    return SEPS.some((s) => auxBaseLower.startsWith(base + s)) ? base.length : -1;
+  };
+
+  const myLen = matchLen(videoFilename);
+  if (myLen < 0) return false;
+
+  for (const other of siblingFiles) {
+    if (other.mimeType === FOLDER_MIME || other.name === videoFilename) continue;
+    if (!VIDEO_EXTS.has(path.extname(other.name).toLowerCase())) continue;
+    if (matchLen(other.name) > myLen) return false;
+  }
+  return true;
+}
+
 function findMatchingDriveAudios(
   siblingFiles,
   videoFilename,
@@ -186,7 +207,6 @@ function findMatchingDriveAudios(
   singleMovieFolder = false
 ) {
   const videoBase = path.parse(videoFilename).name;
-  const lowerVideoBase = videoBase.toLowerCase();
   const audios = [];
 
   for (const f of siblingFiles) {
@@ -195,13 +215,7 @@ function findMatchingDriveAudios(
     if (!AUDIO_EXTS.has(ext)) continue;
     const audBase = path.parse(f.name).name.toLowerCase();
 
-    if (
-      singleMovieFolder ||
-      audBase.startsWith(lowerVideoBase + '.') ||
-      audBase.startsWith(lowerVideoBase + ' ') ||
-      audBase.startsWith(lowerVideoBase + '_') ||
-      audBase.startsWith(lowerVideoBase + '-')
-    ) {
+    if (singleMovieFolder || ownedByVideo(siblingFiles, videoFilename, audBase)) {
       const audId = `gdaud-${f.id}`;
       driveEpisodeMap.set(audId, {
         driveFileId: f.id,
@@ -228,7 +242,6 @@ function findMatchingDriveAudios(
 
 function findMatchingDriveSubs(siblingFiles, videoFilename, singleMovieFolder = false) {
   const videoBase = path.parse(videoFilename).name;
-  const lowerVideoBase = videoBase.toLowerCase();
   const subs = [];
 
   for (const f of siblingFiles) {
@@ -237,14 +250,7 @@ function findMatchingDriveSubs(siblingFiles, videoFilename, singleMovieFolder = 
     if (!SUBTITLE_EXTS.has(ext)) continue;
     const subBase = path.parse(f.name).name.toLowerCase();
 
-    if (
-      singleMovieFolder ||
-      subBase === lowerVideoBase ||
-      subBase.startsWith(lowerVideoBase + '.') ||
-      subBase.startsWith(lowerVideoBase + ' ') ||
-      subBase.startsWith(lowerVideoBase + '_') ||
-      subBase.startsWith(lowerVideoBase + '-')
-    ) {
+    if (singleMovieFolder || ownedByVideo(siblingFiles, videoFilename, subBase, true)) {
       subs.push({
         id: `gdsub-${f.id}`,
         driveFileId: f.id,

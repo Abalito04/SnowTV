@@ -42,7 +42,7 @@ export function probeMediaFile(filePath) {
 
       for (const line of lines) {
         const streamMatch = line.match(
-          /^\s*Stream #(\d+:\d+)(?:\(([a-zA-Z]{2,3})\))?:\s*(Audio|Subtitle):\s*([a-zA-Z0-9_]+)/
+          /^\s*Stream #(\d+:\d+)(?:\[0x[0-9a-fA-F]+\])?(?:\(([a-zA-Z]{2,3})\))?:\s*(Audio|Subtitle):\s*([a-zA-Z0-9_]+)/
         );
         if (streamMatch) {
           const [, streamId, lang = 'und', kind, codec] = streamMatch;
@@ -80,6 +80,17 @@ export function probeMediaFile(filePath) {
           const titleMatch = line.match(/^\s*title\s*:\s*(.+)$/i);
           if (titleMatch && !currentTrack.title) {
             currentTrack.title = titleMatch[1].trim();
+          }
+          // En .mp4 el nombre de la pista suele venir en handler_name (ignorar los genéricos)
+          const handlerMatch = line.match(/^\s*handler_name\s*:\s*(.+)$/i);
+          if (
+            handlerMatch &&
+            !currentTrack.title &&
+            !/sound\s*handler|sound\s*media|core\s*media|subtitle\s*handler|text\s*handler|video\s*handler|isom|iso\s*media/i.test(
+              handlerMatch[1]
+            )
+          ) {
+            currentTrack.title = handlerMatch[1].trim();
           }
           if (/^\s*Stream #/.test(line)) {
             currentTrack = null;
