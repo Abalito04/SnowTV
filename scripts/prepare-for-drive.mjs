@@ -75,13 +75,25 @@ async function run() {
     console.log(`[${i + 1}/${files.length}] 🎬 Procesando: ${item.rel}`);
     const info = await probeMediaFile(item.full);
 
-    // 1. Remux a MP4 (copia el video H.264 sin recodificar + convierte TODAS las pistas de audio a AAC estéreo compatible con TV/Celu)
+    // 1. Elegir Español/Latino como pista principal del .mp4 (si existe) y separar las demás pistas como .audio.<Idioma>.m4a
+    const spaIdx = info.audioTracks.findIndex((t) => {
+      const lang = (t.lang || '').toLowerCase();
+      const title = (t.title || '').toLowerCase();
+      return (
+        lang === 'spa' ||
+        lang === 'es' ||
+        lang === 'lat' ||
+        title.includes('latino') ||
+        title.includes('español') ||
+        title.includes('castellano')
+      );
+    });
+    const primaryIdx = spaIdx >= 0 ? spaIdx : 0;
+
     const args = ['-hide_banner', '-loglevel', 'warning', '-stats', '-y', '-i', item.full, '-map', '0:v:0'];
 
     if (info.audioTracks.length > 0) {
-      for (const a of info.audioTracks) {
-        args.push('-map', a.streamId);
-      }
+      args.push('-map', info.audioTracks[primaryIdx].streamId);
     } else {
       args.push('-map', '0:a:0?');
     }
@@ -98,6 +110,43 @@ async function run() {
     if (res.status !== 0) {
       console.error(`❌ Error convirtiendo ${item.rel}`);
       continue;
+    }
+
+    // 1b. Separar pistas de audio secundarias a .m4a al lado del .mp4
+    if (info.audioTracks.length > 1) {
+      info.audioTracks.forEach((track, idx) => {
+        if (idx === primaryIdx) return;
+        const cleanTag = (track.title || `Pista_${idx + 1}`)
+          .replace(/\((?:ac3|eac3|dts|aac|truehd|flac|mp3|opus|vorbis|pcm)[^)]*\)/gi, '')
+          .replace(/[^a-zA-Z0-9áéíóúñÁÉÍÓÚÑ _-]/g, '')
+          .trim()
+          .replace(/\s+/g, '_') || `Pista_${idx + 1}`;
+        const outM4a = path.join(targetDir, `${parsed.name}.audio.${cleanTag}.m4a`);
+        spawnSync(
+          ffmpegPath,
+          [
+            '-hide_banner',
+            '-loglevel',
+            'error',
+            '-y',
+            '-i',
+            item.full,
+            '-vn',
+            '-map',
+            track.streamId,
+            '-c:a',
+            'aac',
+            '-ac',
+            '2',
+            '-b:a',
+            '160k',
+            '-movflags',
+            '+faststart',
+            outM4a
+          ],
+          { stdio: 'inherit' }
+        );
+      });
     }
 
     // 2. Extraer subtítulos internos de texto a archivos .vtt al lado del .mp4

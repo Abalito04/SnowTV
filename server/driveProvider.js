@@ -13,6 +13,7 @@ import {
 } from './scanner.js';
 
 const VIDEO_EXTS = new Set(['.mp4', '.webm', '.mkv', '.m4v', '.ogg', '.mov']);
+const AUDIO_EXTS = new Set(['.m4a', '.aac', '.mp3']);
 const SUBTITLE_EXTS = new Set(['.srt', '.vtt']);
 const IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
@@ -157,6 +158,61 @@ function formatDurationLabel(seconds) {
   return `${mins} min`;
 }
 
+function buildExternalAudioLabel(videoBase, audioFilename) {
+  const audBase = path.parse(audioFilename).name;
+  let suffix = audBase;
+  if (audBase.toLowerCase().startsWith(videoBase.toLowerCase())) {
+    suffix = audBase.slice(videoBase.length);
+  }
+  suffix = suffix
+    .replace(/^[\s._\-]+/, '')
+    .replace(/^audio[\s._\-]+/i, '')
+    .replace(/[._]+/g, ' ')
+    .trim();
+
+  if (!suffix) return 'Audio Secundario';
+  return suffix
+    .replace(/\b(es|spa|esp|spanish)\b/i, 'Español')
+    .replace(/\b(lat|latino)\b/i, 'Español Latino')
+    .replace(/\b(en|eng|english)\b/i, 'Inglés')
+    .replace(/\b(jp|jpn|jap|japanese)\b/i, 'Japonés')
+    .trim();
+}
+
+function findMatchingDriveAudios(siblingFiles, videoFilename, config, singleMovieFolder = false) {
+  const videoBase = path.parse(videoFilename).name;
+  const lowerVideoBase = videoBase.toLowerCase();
+  const audios = [];
+
+  for (const f of siblingFiles) {
+    if (f.mimeType === FOLDER_MIME) continue;
+    const ext = path.extname(f.name).toLowerCase();
+    if (!AUDIO_EXTS.has(ext)) continue;
+    const audBase = path.parse(f.name).name.toLowerCase();
+
+    if (
+      singleMovieFolder ||
+      audBase.startsWith(lowerVideoBase + '.') ||
+      audBase.startsWith(lowerVideoBase + ' ') ||
+      audBase.startsWith(lowerVideoBase + '_') ||
+      audBase.startsWith(lowerVideoBase + '-')
+    ) {
+      const directAudioUrl = config.apiKey
+        ? `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?alt=media&acknowledgeAbuse=true&supportsAllDrives=true&key=${encodeURIComponent(config.apiKey)}`
+        : null;
+
+      audios.push({
+        id: `gdaud-${f.id}`,
+        driveFileId: f.id,
+        filename: f.name,
+        title: buildExternalAudioLabel(videoBase, f.name),
+        streamUrl: directAudioUrl
+      });
+    }
+  }
+  return audios;
+}
+
 function findMatchingDriveSubs(siblingFiles, videoFilename, singleMovieFolder = false) {
   const videoBase = path.parse(videoFilename).name;
   const lowerVideoBase = videoBase.toLowerCase();
@@ -231,6 +287,12 @@ export async function scanGoogleDriveLibrary() {
     const durationLabel = formatDurationLabel(durationSec);
 
     const externalSubs = findMatchingDriveSubs(siblingFiles, videoFile.name, singleMovieFolder);
+    const externalAudios = findMatchingDriveAudios(
+      siblingFiles,
+      videoFile.name,
+      config,
+      singleMovieFolder
+    );
 
     driveEpisodeMap.set(epId, {
       driveFileId: videoFile.id,
@@ -239,7 +301,8 @@ export async function scanGoogleDriveLibrary() {
       mimeType: videoFile.mimeType || 'video/mp4',
       size: Number(videoFile.size) || 0,
       duration: durationSec,
-      externalSubs
+      externalSubs,
+      externalAudios
     });
 
     const autoThumb = registerThumb(videoFile);
@@ -383,6 +446,7 @@ export async function scanGoogleDriveLibrary() {
           : 0;
         const durationLabel = formatDurationLabel(durationSec);
         const externalSubs = findMatchingDriveSubs(folderItems, vf.name, false);
+        const externalAudios = findMatchingDriveAudios(folderItems, vf.name, config, false);
 
         driveEpisodeMap.set(epId, {
           driveFileId: vf.id,
@@ -391,7 +455,8 @@ export async function scanGoogleDriveLibrary() {
           mimeType: vf.mimeType || 'video/mp4',
           size: Number(vf.size) || 0,
           duration: durationSec,
-          externalSubs
+          externalSubs,
+          externalAudios
         });
 
         const thumb = registerThumb(vf);

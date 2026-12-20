@@ -123,6 +123,7 @@ export default function VideoPlayer({
 }) {
   const containerRef = useRef(null);
   const videoRef = useRef(null);
+  const extAudioRef = useRef(null);
   const fileInputRef = useRef(null);
   const hideTimerRef = useRef(null);
   const lastSavedRef = useRef(0);
@@ -158,6 +159,9 @@ export default function VideoPlayer({
   const [probeReady, setProbeReady] = useState(isDirectMp4);
   const [seekState, setSeekState] = useState({ requestedStart: 0, actualStart: 0 });
   const [selectedAudioIdx, setSelectedAudioIdx] = useState(0);
+  const activeExternalAudio =
+    mediaInfo?.audioTracks?.find((t) => t.index === selectedAudioIdx && Boolean(t.streamUrl)) ||
+    null;
 
   const [subChoice, setSubChoice] = useState({ kind: 'off' });
   const [cues, setCues] = useState([]);
@@ -228,11 +232,48 @@ export default function VideoPlayer({
 
   useEffect(() => {
     localStorage.setItem('nx_volume', String(volume));
+    const usingExtAudio = Boolean(activeExternalAudio?.streamUrl);
     if (videoRef.current) {
       videoRef.current.volume = volume;
-      videoRef.current.muted = muted || volume === 0;
+      videoRef.current.muted = usingExtAudio || muted || volume === 0;
     }
-  }, [volume, muted]);
+    if (extAudioRef.current) {
+      extAudioRef.current.volume = volume;
+      extAudioRef.current.muted = !usingExtAudio || muted || volume === 0;
+    }
+  }, [volume, muted, activeExternalAudio?.streamUrl]);
+
+  // Sincronización de pista de audio secundaria (.m4a externo en Google Drive) con el video MP4
+  useEffect(() => {
+    const aud = extAudioRef.current;
+    const vid = videoRef.current;
+    if (!aud) return;
+
+    if (!activeExternalAudio?.streamUrl) {
+      aud.pause();
+      aud.removeAttribute('src');
+      aud.load();
+      if (vid) vid.muted = muted || volume === 0;
+      return;
+    }
+
+    const targetUrl = apiUrl(activeExternalAudio.streamUrl);
+    if (aud.src !== targetUrl) {
+      aud.src = targetUrl;
+      aud.load();
+    }
+    aud.volume = volume;
+    aud.muted = muted || volume === 0;
+    if (vid) {
+      vid.muted = true;
+      if (Number.isFinite(vid.currentTime)) {
+        aud.currentTime = vid.currentTime;
+      }
+      if (!vid.paused) {
+        aud.play().catch(() => {});
+      }
+    }
+  }, [activeExternalAudio?.streamUrl, episode.id]);
 
   useEffect(() => {
     localStorage.setItem('nx_sub_size', subSize);
@@ -425,7 +466,7 @@ export default function VideoPlayer({
 
     const handleLoadedMetadata = () => {
       video.volume = volume;
-      video.muted = muted || volume === 0;
+      video.muted = Boolean(activeExternalAudio?.streamUrl) || muted || volume === 0;
       if (!useRemux) {
         const vidDur = video.duration || 0;
         setDuration(vidDur);
@@ -504,6 +545,11 @@ export default function VideoPlayer({
 
   const handleStopPlayback = () => {
     stoppedRef.current = true;
+    if (extAudioRef.current) {
+      extAudioRef.current.pause();
+      extAudioRef.current.removeAttribute('src');
+      extAudioRef.current.load();
+    }
     if (videoRef.current) {
       videoRef.current.pause();
       videoRef.current.removeAttribute('src');
@@ -824,6 +870,16 @@ export default function VideoPlayer({
     setCurrentTime(realPos);
     if (realDur > 0) setDuration(realDur);
 
+    if (activeExternalAudio?.streamUrl && extAudioRef.current && !video.paused && !buffering) {
+      const drift = Math.abs(extAudioRef.current.currentTime - video.currentTime);
+      if (drift > 0.28) {
+        extAudioRef.current.currentTime = video.currentTime;
+      }
+      if (extAudioRef.current.paused) {
+        extAudioRef.current.play().catch(() => {});
+      }
+    }
+
     const now = Date.now();
     if (now - lastSavedRef.current > 4500 && realPos > 3) {
       lastSavedRef.current = now;
@@ -982,6 +1038,7 @@ export default function VideoPlayer({
       }}
     >
       <div className="player-stage" onClick={handleStageTap} onDoubleClick={toggleFullscreen}>
+        <audio ref={extAudioRef} preload="auto" style={{ display: 'none' }} />
         <video
           ref={videoRef}
           className="player-video"
@@ -990,15 +1047,44 @@ export default function VideoPlayer({
           autoPlay
           playsInline
           x-webkit-airplay="allow"
-          onPlay={() => setPlaying(true)}
+          onPlay={() => {
+            setPlaying(true);
+            if (activeExternalAudio?.streamUrl && extAudioRef.current && videoRef.current) {
+              extAudioRef.current.currentTime = videoRef.current.currentTime;
+              extAudioRef.current.play().catch(() => {});
+            }
+          }}
           onPlaying={() => {
             setPlaying(true);
             setBuffering(false);
+            if (activeExternalAudio?.streamUrl && extAudioRef.current && videoRef.current) {
+              if (Math.abs(extAudioRef.current.currentTime - videoRef.current.currentTime) > 0.28) {
+                extAudioRef.current.currentTime = videoRef.current.currentTime;
+              }
+              extAudioRef.current.play().catch(() => {});
+            }
           }}
-          onWaiting={() => setBuffering(true)}
-          onPause={() => setPlaying(false)}
+          onWaiting={() => {
+            setBuffering(true);
+            extAudioRef.current?.pause();
+          }}
+          onPause={() => {
+            setPlaying(false);
+            extAudioRef.current?.pause();
+          }}
+          onSeeked={() => {
+            if (activeExternalAudio?.streamUrl && extAudioRef.current && videoRef.current) {
+              extAudioRef.current.currentTime = videoRef.current.currentTime;
+              if (!videoRef.current.paused) {
+                extAudioRef.current.play().catch(() => {});
+              }
+            }
+          }}
           onTimeUpdate={handleTimeUpdate}
-          onEnded={handleEnded}
+          onEnded={() => {
+            extAudioRef.current?.pause();
+            handleEnded();
+          }}
         />
 
         {buffering && (

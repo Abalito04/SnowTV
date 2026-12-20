@@ -333,11 +333,24 @@ app.get('/api/media-info/:epId', async (req, res) => {
       ...(driveEntry.externalSubs || []).map((s) => ({ id: s.id, title: s.title })),
       ...uploaded.map((u) => ({ id: u.id, title: u.title }))
     ];
+    const extraAudios = (driveEntry.externalAudios || []).filter((a) => Boolean(a.streamUrl));
+    const audioTracks =
+      extraAudios.length > 0
+        ? [
+            { index: 0, lang: 'spa', title: 'Audio Principal (MP4)' },
+            ...extraAudios.map((a, idx) => ({
+              index: idx + 1,
+              id: a.id,
+              title: a.title,
+              streamUrl: a.streamUrl
+            }))
+          ]
+        : [];
     return res.json({
       isLocal: false,
       isDrive: true,
       duration: driveEntry.duration || 0,
-      audioTracks: [],
+      audioTracks,
       subtitleTracks: [],
       externalSubtitles,
       needsRemux: false
