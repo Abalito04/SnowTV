@@ -128,6 +128,8 @@ export default function VideoPlayer({
   const hideTimerRef = useRef(null);
   const lastSavedRef = useRef(0);
   const seekReqIdRef = useRef(0);
+  const seekDebounceTimerRef = useRef(null);
+  const isDraggingSliderRef = useRef(false);
   const stoppedRef = useRef(false);
 
   const [playing, setPlaying] = useState(true);
@@ -559,12 +561,7 @@ export default function VideoPlayer({
     onClose();
   };
 
-  const seekToTime = async (targetSec) => {
-    const maxDur = duration || videoRef.current?.duration || Infinity;
-    const clamped = Math.max(0, Math.min(maxDur, targetSec));
-    setCurrentTime(clamped);
-    showHudTemporarily();
-
+  const commitSeekNow = async (clamped) => {
     if (useRemux) {
       const reqId = ++seekReqIdRef.current;
       const exact = await resolveExactSeek(episode.id, clamped);
@@ -574,6 +571,27 @@ export default function VideoPlayer({
       }
     } else if (videoRef.current) {
       videoRef.current.currentTime = clamped;
+    }
+  };
+
+  // Agrupa saltos rápidos (-10s/+10s o arrastre de barra) en 1 sola petición a Google Drive (evita downloadQuotaExceeded)
+  const seekToTime = (targetSec, immediate = false) => {
+    const maxDur = duration || videoRef.current?.duration || Infinity;
+    const clamped = Math.max(0, Math.min(maxDur, targetSec));
+    setCurrentTime(clamped);
+    showHudTemporarily();
+
+    if (seekDebounceTimerRef.current) {
+      clearTimeout(seekDebounceTimerRef.current);
+      seekDebounceTimerRef.current = null;
+    }
+
+    if (immediate) {
+      commitSeekNow(clamped);
+    } else {
+      seekDebounceTimerRef.current = setTimeout(() => {
+        commitSeekNow(clamped);
+      }, 320);
     }
   };
 
@@ -863,6 +881,7 @@ export default function VideoPlayer({
   };
 
   const handleTimeUpdate = () => {
+    if (isDraggingSliderRef.current) return;
     const video = videoRef.current;
     if (!video) return;
     const realPos = useRemux ? seekState.actualStart + video.currentTime : video.currentTime;
@@ -1612,7 +1631,26 @@ export default function VideoPlayer({
                 step={1}
                 value={currentTime}
                 className="timeline-slider"
-                onChange={(e) => seekToTime(Number(e.target.value))}
+                onPointerDown={() => {
+                  isDraggingSliderRef.current = true;
+                }}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  if (isDraggingSliderRef.current) {
+                    setCurrentTime(val);
+                    showHudTemporarily();
+                  } else {
+                    seekToTime(val, false);
+                  }
+                }}
+                onPointerUp={(e) => {
+                  isDraggingSliderRef.current = false;
+                  seekToTime(Number(e.currentTarget.value), true);
+                }}
+                onTouchEnd={(e) => {
+                  isDraggingSliderRef.current = false;
+                  seekToTime(Number(e.currentTarget.value), true);
+                }}
               />
               <span className="time-label">{formatTime(duration)}</span>
             </div>

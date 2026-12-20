@@ -638,7 +638,7 @@ app.get('/stream/:epId', async (req, res) => {
       const { headers, querySuffix } = await getDriveAuthHeadersAndQuery(cfg);
 
       // En Vercel Serverless el límite de respuesta por invocación es 4.5 MB -> bloques limpios de 3 MB (206 Partial Content)
-      const CHUNK_SIZE = IS_VERCEL ? 3 * 1024 * 1024 : 8 * 1024 * 1024;
+      const CHUNK_SIZE = IS_VERCEL ? 3 * 1024 * 1024 : 32 * 1024 * 1024;
       if (req.headers.range && totalSize > 0) {
         const parts = req.headers.range.replace(/bytes=/, '').split('-');
         const start = Math.max(0, parseInt(parts[0], 10) || 0);

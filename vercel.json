@@ -9,7 +9,7 @@
   },
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index.js" },
-    { "source": "/stream/(.*)", "destination": "/api/index.js" },
+    { "source": "/stream/(.*)", "destination": "/api/stream.js?id=$1" },
     { "source": "/subtitles/(.*)", "destination": "/api/index.js" },
     { "source": "/posters/(.*)", "destination": "/api/index.js" },
     { "source": "/((?!assets/|favicon\\.png|brand-splash\\.png).*)", "destination": "/index.html" }
