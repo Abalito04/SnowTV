@@ -1,0 +1,17 @@
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 60,
+      "excludeFiles": "{resources/**,dist/**,public/**,media/**}"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index.js" },
+    { "source": "/stream/(.*)", "destination": "/api/index.js" },
+    { "source": "/subtitles/(.*)", "destination": "/api/index.js" },
+    { "source": "/posters/(.*)", "destination": "/api/index.js" },
+    { "source": "/((?!assets/|favicon\\.png|brand-splash\\.png).*)", "destination": "/index.html" }
+  ]
+}

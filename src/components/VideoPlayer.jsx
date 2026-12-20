@@ -269,8 +269,9 @@ export default function VideoPlayer({
     setEpMenuOpen(false);
     setMovieSuggestionIdx(0);
 
-    const isLocalStream = episode.streamUrl?.startsWith('/stream/');
-    if (!isLocalStream) {
+    const isManagedStream =
+      episode.id?.startsWith('gdep-') || episode.streamUrl?.startsWith('/stream/');
+    if (!isManagedStream) {
       setSeekState({ requestedStart: 0, actualStart: 0 });
       setSubChoice(
         episode.subtitleUrl ? { kind: 'remote', url: episode.subtitleUrl } : { kind: 'off' }
@@ -987,7 +988,6 @@ export default function VideoPlayer({
           poster={apiUrl(series.backdrop || series.poster)}
           preload="auto"
           autoPlay
-          crossOrigin="anonymous"
           playsInline
           x-webkit-airplay="allow"
           onPlay={() => setPlaying(true)}
@@ -1212,7 +1212,9 @@ export default function VideoPlayer({
                     );
                   })}
 
-                  {episode.subtitleUrl && !episode.streamUrl?.startsWith('/stream/') && (
+                  {episode.subtitleUrl &&
+                    !episode.id?.startsWith('gdep-') &&
+                    !episode.streamUrl?.startsWith('/stream/') && (
                     <button
                       type="button"
                       data-tv-focus="true"

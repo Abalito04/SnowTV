@@ -24,9 +24,12 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PROJECT_ROOT = path.resolve(__dirname, '..');
 
+const IS_VERCEL = Boolean(process.env.VERCEL);
 const PORT = parseInt(process.env.PORT || '3001', 10);
 const DEFAULT_MEDIA_DIR = path.resolve(PROJECT_ROOT, process.env.MEDIA_DIR || 'E:\\');
-const DATA_DIR = path.resolve(PROJECT_ROOT, process.env.DATA_DIR || './data');
+const DATA_DIR = IS_VERCEL
+  ? path.join(os.tmpdir(), 'snowtv-data')
+  : path.resolve(PROJECT_ROOT, process.env.DATA_DIR || './data');
 const UPLOADED_SUBS_DIR = path.join(DATA_DIR, 'uploaded_subs');
 const SUB_CACHE_DIR = path.join(DATA_DIR, 'sub_cache');
 const THUMB_CACHE_DIR = path.join(DATA_DIR, 'thumb_cache');
@@ -38,8 +41,8 @@ fs.mkdirSync(SUB_CACHE_DIR, { recursive: true });
 fs.mkdirSync(THUMB_CACHE_DIR, { recursive: true });
 initMetadataCache(DATA_DIR);
 
-// Asegurar carpetas claras E:\Peliculas y E:\Series si la unidad E:\ está conectada
-if (fs.existsSync(DEFAULT_MEDIA_DIR)) {
+// Asegurar carpetas claras E:\Peliculas y E:\Series si la unidad E:\ está conectada localmente
+if (!IS_VERCEL && process.env.LOCAL_MEDIA_ENABLED !== 'false' && fs.existsSync(DEFAULT_MEDIA_DIR)) {
   try {
     fs.mkdirSync(path.join(DEFAULT_MEDIA_DIR, 'Peliculas'), { recursive: true });
     fs.mkdirSync(path.join(DEFAULT_MEDIA_DIR, 'Series'), { recursive: true });
@@ -109,7 +112,7 @@ let lastDriveScanTime = 0;
 let driveScanInFlight = null;
 
 function refreshLocalLibrary() {
-  if (process.env.LOCAL_MEDIA_ENABLED === 'false') {
+  if (IS_VERCEL || process.env.LOCAL_MEDIA_ENABLED === 'false') {
     cachedScan = { seriesList: [], episodeFileMap: new Map(), imageFileMap: new Map() };
     lastScanTime = Date.now();
     return cachedScan;
@@ -150,11 +153,13 @@ async function refreshDriveLibrary(force = false) {
   return driveScanInFlight;
 }
 
-refreshLocalLibrary();
-if (cachedScan.seriesList.length > 0) {
-  enrichCatalogItems(cachedScan.seriesList).catch(() => {});
+if (!IS_VERCEL) {
+  refreshLocalLibrary();
+  if (cachedScan.seriesList.length > 0) {
+    enrichCatalogItems(cachedScan.seriesList).catch(() => {});
+  }
+  refreshDriveLibrary(true);
 }
-refreshDriveLibrary(true);
 
 function refreshLibrary() {
   refreshLocalLibrary();
@@ -316,6 +321,9 @@ app.post('/api/scan', async (_req, res) => {
 
 app.get('/api/media-info/:epId', async (req, res) => {
   const epId = req.params.epId;
+  if (epId.startsWith('gdep-') && cachedDrive.driveEpisodeMap.size === 0) {
+    await refreshDriveLibrary(false);
+  }
   const uploaded = (appState.uploadedSubs?.[epId] || []).filter((u) => fs.existsSync(u.filePath));
 
   // Caso 1: Archivo en Google Drive
@@ -576,11 +584,21 @@ app.post('/api/favorites/:seriesId', (req, res) => {
 });
 
 app.get('/stream/:epId', async (req, res) => {
-  // Caso 1: Streaming directo desde Google Drive API v3 con soporte HTTP 206 Range en bloques de 8 MB
+  if (req.params.epId.startsWith('gdep-') && cachedDrive.driveEpisodeMap.size === 0) {
+    await refreshDriveLibrary(false);
+  }
+  // Caso 1: Streaming desde Google Drive
   const driveEntry = cachedDrive.driveEpisodeMap.get(req.params.epId);
   if (driveEntry) {
     const cfg = getDriveConfig();
     if (!cfg.enabled) return res.status(503).send('Google Drive no configurado.');
+
+    // Con API Key redirigimos directo a los servidores CDN de Google Drive (0 MB de ancho de banda gastado en el servidor!)
+    if (cfg.apiKey && req.query.proxy !== '1') {
+      const directUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveEntry.driveFileId)}?alt=media&acknowledgeAbuse=true&supportsAllDrives=true&key=${encodeURIComponent(cfg.apiKey)}`;
+      res.setHeader('Cache-Control', 'no-store');
+      return res.redirect(307, directUrl);
+    }
 
     const forcedContentType = MIME_BY_EXT[driveEntry.ext] || driveEntry.mimeType || 'video/mp4';
     const totalSize = Number(driveEntry.size) || 0;
@@ -780,6 +798,9 @@ app.get('/stream/:epId', async (req, res) => {
 
 app.get('/subtitles/:epId', async (req, res) => {
   const { epId } = req.params;
+  if (epId.startsWith('gdep-') && cachedDrive.driveEpisodeMap.size === 0) {
+    await refreshDriveLibrary(false);
+  }
   const entry = cachedScan.episodeFileMap.get(epId);
   const driveEntry = cachedDrive.driveEpisodeMap.get(epId);
   const startSec = Math.max(0, Number(req.query.start) || 0);
@@ -928,8 +949,15 @@ app.get('/posters/auto/:epId', async (req, res) => {
 
 // --- Proxy de miniaturas HD y portadas desde Google Drive ---
 app.get('/posters/drive/:imgKey', async (req, res) => {
+  if (cachedDrive.driveImageMap.size === 0) {
+    await refreshDriveLibrary(false);
+  }
   const imgEntry = cachedDrive.driveImageMap.get(req.params.imgKey);
   if (!imgEntry) return res.status(404).send('Miniatura no encontrada');
+
+  if (!imgEntry.driveFileId && imgEntry.thumbnailLink) {
+    return res.redirect(302, imgEntry.thumbnailLink);
+  }
 
   try {
     const cfg = getDriveConfig();
@@ -977,6 +1005,7 @@ function getLatestMtime(dirPath) {
 }
 
 function ensureFreshFrontendBuild() {
+  if (IS_VERCEL) return;
   const distIndex = path.join(DIST_DIR, 'index.html');
   // En servidores en la nube (Render/Docker), el build ya se ejecutó en la fase de compilación:
   // jamás recompilar en el arranque para que el puerto abra en <100ms y nunca dé 502 Bad Gateway.
@@ -1032,13 +1061,17 @@ if (fs.existsSync(DIST_DIR)) {
   });
 }
 
-app.listen(PORT, '0.0.0.0', () => {
-  const lan = getLocalNetworkUrls(PORT);
-  console.log(`\n====================================================`);
-  console.log(`❄️  SnowTV Server activo en http://localhost:${PORT}`);
-  if (lan.length > 0) {
-    console.log(`📺 En tu Smart TV (misma red Wi-Fi): ${lan[0].url}`);
-  }
-  console.log(`💽 Unidad principal configurada: ${DEFAULT_MEDIA_DIR}`);
-  console.log(`====================================================\n`);
-});
+if (!IS_VERCEL) {
+  app.listen(PORT, '0.0.0.0', () => {
+    const lan = getLocalNetworkUrls(PORT);
+    console.log(`\n====================================================`);
+    console.log(`❄️  SnowTV Server activo en http://localhost:${PORT}`);
+    if (lan.length > 0) {
+      console.log(`📺 En tu Smart TV (misma red Wi-Fi): ${lan[0].url}`);
+    }
+    console.log(`💽 Unidad principal configurada: ${DEFAULT_MEDIA_DIR}`);
+    console.log(`====================================================\n`);
+  });
+}
+
+export default app;

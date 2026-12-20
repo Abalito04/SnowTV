@@ -252,6 +252,10 @@ export async function scanGoogleDriveLibrary() {
         ? ['Películas', cleanCat]
         : ['Películas'];
 
+    const directStreamUrl = config.apiKey
+      ? `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(videoFile.id)}?alt=media&acknowledgeAbuse=true&supportsAllDrives=true&key=${encodeURIComponent(config.apiKey)}`
+      : `/stream/${epId}`;
+
     seriesList.push({
       id: movieId,
       mediaType: 'movie',
@@ -287,7 +291,8 @@ export async function scanGoogleDriveLibrary() {
               durationSeconds: Math.round(durationSec),
               durationLabel,
               thumbnail: backdrop,
-              streamUrl: `/stream/${epId}`,
+              streamUrl: directStreamUrl,
+              fallbackStreamUrl: `/stream/${epId}`,
               subtitleUrl:
                 externalSubs.length > 0 ? `/subtitles/${epId}?extId=${externalSubs[0].id}` : null
             }
@@ -390,6 +395,9 @@ export async function scanGoogleDriveLibrary() {
         });
 
         const thumb = registerThumb(vf);
+        const directEpStreamUrl = config.apiKey
+          ? `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(vf.id)}?alt=media&acknowledgeAbuse=true&supportsAllDrives=true&key=${encodeURIComponent(config.apiKey)}`
+          : `/stream/${epId}`;
 
         episodesRaw.push({
           id: epId,
@@ -402,7 +410,8 @@ export async function scanGoogleDriveLibrary() {
           durationSeconds: Math.round(durationSec),
           durationLabel,
           thumbnail: thumb || backdropUrl || posterUrl,
-          streamUrl: `/stream/${epId}`,
+          streamUrl: directEpStreamUrl,
+          fallbackStreamUrl: `/stream/${epId}`,
           subtitleUrl:
             externalSubs.length > 0 ? `/subtitles/${epId}?extId=${externalSubs[0].id}` : null
         });

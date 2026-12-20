@@ -38,7 +38,7 @@ if (!iconSrc) {
   process.exit(0);
 }
 
-const isRenderWebOnly = Boolean(process.env.RENDER) && !process.env.GITHUB_ACTIONS;
+const isRenderWebOnly = Boolean(process.env.RENDER || process.env.VERCEL) && !process.env.GITHUB_ACTIONS;
 
 try {
   console.log('🎨 Generando recursos gráficos HD de SnowTV...');
