@@ -3,11 +3,11 @@
   "appName": "SnowTV",
   "webDir": "dist",
   "server": {
-    "url": "https://snowtv-server.onrender.com",
+    "url": "https://snow-tv-psi.vercel.app",
     "cleartext": true,
     "allowNavigation": [
-      "snowtv-server.onrender.com",
-      "*.onrender.com"
+      "snow-tv-psi.vercel.app",
+      "*.vercel.app"
     ]
   },
   "android": {

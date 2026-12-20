@@ -40,7 +40,12 @@ export function normalizeServerUrl(input) {
 
 export function getServerUrl() {
   try {
-    return localStorage.getItem(STORAGE_KEY) || '';
+    const saved = localStorage.getItem(STORAGE_KEY) || '';
+    if (saved.includes('snowtv-server.onrender.com')) {
+      localStorage.removeItem(STORAGE_KEY);
+      return '';
+    }
+    return saved;
   } catch {
     return '';
   }
