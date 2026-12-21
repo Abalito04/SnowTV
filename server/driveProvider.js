@@ -86,6 +86,7 @@ export function getDriveConfig() {
   const folderId = linkMatch ? linkMatch[1] : rawFolder;
 
   const apiKey = (process.env.GOOGLE_DRIVE_API_KEY || '').trim();
+  const streamBaseUrl = (process.env.STREAM_BASE_URL || '').trim().replace(/\/+$/, '');
   let serviceAccount = null;
 
   if (process.env.GOOGLE_SERVICE_ACCOUNT_JSON) {
@@ -100,7 +101,8 @@ export function getDriveConfig() {
     enabled: Boolean(folderId && (apiKey || serviceAccount)),
     folderId,
     apiKey,
-    serviceAccount
+    serviceAccount,
+    streamBaseUrl
   };
 }
 
@@ -204,6 +206,7 @@ function findMatchingDriveAudios(
   siblingFiles,
   videoFilename,
   driveEpisodeMap,
+  streamBaseUrl = '',
   singleMovieFolder = false
 ) {
   const videoBase = path.parse(videoFilename).name;
@@ -233,7 +236,7 @@ function findMatchingDriveAudios(
         driveFileId: f.id,
         filename: f.name,
         title: buildExternalAudioLabel(videoBase, f.name),
-        streamUrl: `/stream/${audId}`
+        streamUrl: `${streamBaseUrl}/stream/${audId}`
       });
     }
   }
@@ -310,6 +313,7 @@ export async function scanGoogleDriveLibrary() {
       siblingFiles,
       videoFile.name,
       driveEpisodeMap,
+      config.streamBaseUrl,
       singleMovieFolder
     );
 
@@ -369,7 +373,7 @@ export async function scanGoogleDriveLibrary() {
               durationSeconds: Math.round(durationSec),
               durationLabel,
               thumbnail: backdrop,
-              streamUrl: `/stream/${epId}`,
+              streamUrl: `${config.streamBaseUrl}/stream/${epId}`,
               subtitleUrl:
                 externalSubs.length > 0 ? `/subtitles/${epId}?extId=${externalSubs[0].id}` : null
             }
@@ -460,7 +464,13 @@ export async function scanGoogleDriveLibrary() {
           : 0;
         const durationLabel = formatDurationLabel(durationSec);
         const externalSubs = findMatchingDriveSubs(folderItems, vf.name, false);
-        const externalAudios = findMatchingDriveAudios(folderItems, vf.name, driveEpisodeMap, false);
+        const externalAudios = findMatchingDriveAudios(
+          folderItems,
+          vf.name,
+          driveEpisodeMap,
+          config.streamBaseUrl,
+          false
+        );
 
         driveEpisodeMap.set(epId, {
           driveFileId: vf.id,
@@ -486,7 +496,7 @@ export async function scanGoogleDriveLibrary() {
           durationSeconds: Math.round(durationSec),
           durationLabel,
           thumbnail: thumb || backdropUrl || posterUrl,
-          streamUrl: `/stream/${epId}`,
+          streamUrl: `${config.streamBaseUrl}/stream/${epId}`,
           subtitleUrl:
             externalSubs.length > 0 ? `/subtitles/${epId}?extId=${externalSubs[0].id}` : null
         });
