@@ -330,13 +330,30 @@ export default function App() {
     [series]
   );
 
-  // El Banner rotativo muestra Películas cuando estás en "Películas", Series cuando estás en "Series", y todo en "Inicio"
+  const shuffledMovies = useMemo(() => {
+    const copy = [...moviesList];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }, [moviesList]);
+
+  const shuffledTvShows = useMemo(() => {
+    const copy = [...tvShowsList];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }, [tvShowsList]);
+
+  // En Inicio y en Películas mostramos películas al azar en el banner principal; en Series mostramos series al azar
   const heroPool = useMemo(() => {
-    if (activeView === 'movies') return moviesList.slice(0, 8);
-    if (activeView === 'series') return tvShowsList.slice(0, 8);
-    if (series.length === 0) return [];
-    return series.slice(0, 8);
-  }, [series, moviesList, tvShowsList, activeView]);
+    if (activeView === 'series') return shuffledTvShows.slice(0, 8);
+    if (shuffledMovies.length > 0) return shuffledMovies.slice(0, 8);
+    return shuffledTvShows.slice(0, 8);
+  }, [shuffledMovies, shuffledTvShows, activeView]);
 
   const safeHeroIdx = heroPool.length > 0 ? heroIndex % heroPool.length : 0;
   const heroSeries = heroPool[safeHeroIdx] || null;
