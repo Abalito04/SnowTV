@@ -77,26 +77,36 @@ export function cleanMovieTitle(filename) {
   };
 }
 
-// Detecta si un archivo tiene numeración explícita de capítulo de serie (S01E02, 1x02, Cap 3, Ep 04, 01 - Piloto)
+function stripBracketNoise(str) {
+  return str
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/\((?:1080p|720p|480p|2160p|4k|bd|bluray|web-?dl|webrip|x264|x265|hevc|latino|dual|sub|esp)[^)]*\)/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// Detecta si un archivo tiene numeración explícita de capítulo de serie (S01E02, 1x02, Cap 3, Ep 04, 01 - Piloto, Anime - 07 [BD])
 export function hasEpisodePattern(filename) {
-  const base = path.parse(filename).name.trim();
+  const base = stripBracketNoise(path.parse(filename).name);
   return (
     /[sS]\d{1,2}\s*[eE]\d{1,3}/.test(base) ||
     /\b\d{1,2}x\d{1,3}\b/i.test(base) ||
     /\b(?:ep(?:isodio)?|cap(?:[ií]tulo)?)\s*\d{1,3}\b/i.test(base) ||
-    /^(?:e|ep)?\d{1,3}\s*[-._]\s*\S+/i.test(base)
+    /^(?:e|ep)?\d{1,3}\s*[-._]\s*\S+/i.test(base) ||
+    /\s-\s*(?:0\d|[1-9]\d{1,2})(?:v\d)?$/i.test(base)
   );
 }
 
 export function parseEpisodeFilename(filename, defaultSeason = 1, fallbackIndex = 1) {
-  const base = path.parse(filename).name;
+  const base = stripBracketNoise(path.parse(filename).name);
 
   let match = base.match(/[sS](\d{1,2})\s*[eE](\d{1,3})/);
   if (match) {
     const cleanTitle = base
       .replace(match[0], '')
       .replace(/^[\s\-_.]+|[\s\-_.]+$/g, '')
-      .replace(/[._]/g, ' ');
+      .replace(/[._]/g, ' ')
+      .trim();
     return {
       seasonNumber: parseInt(match[1], 10),
       episodeNumber: parseInt(match[2], 10),
@@ -109,11 +119,23 @@ export function parseEpisodeFilename(filename, defaultSeason = 1, fallbackIndex 
     const cleanTitle = base
       .replace(match[0], '')
       .replace(/^[\s\-_.]+|[\s\-_.]+$/g, '')
-      .replace(/[._]/g, ' ');
+      .replace(/[._]/g, ' ')
+      .trim();
     return {
       seasonNumber: parseInt(match[1], 10),
       episodeNumber: parseInt(match[2], 10),
       title: cleanTitle || `Episodio ${parseInt(match[2], 10)}`
+    };
+  }
+
+  // Formato clásico de Anime: "Fullmetal Alchemist - Brotherhood - 14" -> Episodio 14
+  match = base.match(/^(.+?)\s+-\s+(\d{1,3})(?:v\d)?$/i);
+  if (match) {
+    const epNum = parseInt(match[2], 10);
+    return {
+      seasonNumber: defaultSeason,
+      episodeNumber: epNum,
+      title: `Episodio ${epNum}`
     };
   }
 
@@ -125,7 +147,8 @@ export function parseEpisodeFilename(filename, defaultSeason = 1, fallbackIndex 
     const cleanTitle = base
       .replace(match[0], '')
       .replace(/^[\s\-_.]+|[\s\-_.]+$/g, '')
-      .replace(/[._]/g, ' ');
+      .replace(/[._]/g, ' ')
+      .trim();
     return {
       seasonNumber: defaultSeason,
       episodeNumber: epNum,
