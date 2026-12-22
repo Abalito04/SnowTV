@@ -240,6 +240,76 @@ export default function App() {
     setHeroIndex(0);
   }, [activeView]);
 
+  // Permitir desplazar todas las filas horizontales (.shelf-row) manteniendo apretado el clic del mouse
+  useEffect(() => {
+    let activeShelf = null;
+    let startX = 0;
+    let startScrollLeft = 0;
+    let didDrag = false;
+
+    const onMouseDown = (e) => {
+      if (e.button !== 0) return;
+      const shelf = e.target.closest?.('.shelf-row');
+      if (!shelf) return;
+      activeShelf = shelf;
+      startX = e.clientX;
+      startScrollLeft = shelf.scrollLeft;
+      didDrag = false;
+    };
+
+    const onMouseMove = (e) => {
+      if (!activeShelf) return;
+      const dx = e.clientX - startX;
+      if (!didDrag && Math.abs(dx) > 6) {
+        didDrag = true;
+        activeShelf.classList.add('is-dragging');
+      }
+      if (didDrag) {
+        e.preventDefault();
+        activeShelf.scrollLeft = startScrollLeft - dx;
+      }
+    };
+
+    const onMouseUp = () => {
+      if (!activeShelf) return;
+      activeShelf.classList.remove('is-dragging');
+      activeShelf = null;
+      if (didDrag) {
+        setTimeout(() => {
+          didDrag = false;
+        }, 0);
+      }
+    };
+
+    const onClickCapture = (e) => {
+      if (didDrag) {
+        e.preventDefault();
+        e.stopPropagation();
+        didDrag = false;
+      }
+    };
+
+    const onDragStart = (e) => {
+      if (e.target.closest?.('.shelf-row')) {
+        e.preventDefault();
+      }
+    };
+
+    window.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+    window.addEventListener('click', onClickCapture, true);
+    window.addEventListener('dragstart', onDragStart);
+
+    return () => {
+      window.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+      window.removeEventListener('click', onClickCapture, true);
+      window.removeEventListener('dragstart', onDragStart);
+    };
+  }, []);
+
   // Manejador universal por capas del botón "Atrás" (Control remoto Android TV, gesto Atrás de celular y tecla Esc)
   const handleGlobalBack = (fromNativeAndroid = false) => {
     const now = Date.now();

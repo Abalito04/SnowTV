@@ -597,6 +597,17 @@ textarea {
   overflow-x: auto;
   padding: 10px 6px 18px;
   -webkit-overflow-scrolling: touch;
+  cursor: grab;
+}
+
+.shelf-row.is-dragging,
+.shelf-row.is-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+.shelf-row img {
+  -webkit-user-drag: none;
 }
 
 .shelf-row::-webkit-scrollbar {
