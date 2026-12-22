@@ -563,7 +563,11 @@ export async function scanGoogleDriveLibrary() {
       if (item.mimeType !== FOLDER_MIME && VIDEO_EXTS.has(path.extname(item.name).toLowerCase())) {
         addDriveMovie(item, items, categoryLabel, {}, false);
       } else if (item.mimeType === FOLDER_MIME && !item.name.startsWith('.')) {
-        if (strictMoviesOnly || isGenreCategoryDir(item.name)) {
+        if (!strictMoviesOnly && isSeriesCollectionDir(item.name)) {
+          await scanDriveSeriesCollection(item.id, categoryLabel || cleanCategoryLabel(item.name));
+        } else if (isMovieCollectionDir(item.name)) {
+          await scanDriveMovieCollection(item.id, categoryLabel || cleanCategoryLabel(item.name), true);
+        } else if (strictMoviesOnly || isGenreCategoryDir(item.name)) {
           await scanDriveMovieCollection(item.id, item.name, true);
         } else {
           await scanDriveSeriesFolder(item, 'auto', categoryLabel);

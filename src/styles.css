@@ -591,6 +591,18 @@ textarea {
   color: #02180e;
 }
 
+.mint-pill {
+  font-family: 'Inter', sans-serif;
+  font-size: 0.68rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #00f5d4, #00e5ff);
+  color: #021518;
+}
+
 .shelf-row {
   display: flex;
   gap: 14px;
@@ -1022,11 +1034,11 @@ textarea {
   color: #f0fdf9;
 }
 
-/* Accesos Rápidos Lado a Lado: Sección Películas y Sección Series arriba de todo */
+/* Accesos Rápidos Lado a Lado: Sección Películas, Sección Series y Sección Anime */
 .hub-split-row {
   margin: 18px 4% 10px;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 16px;
 }
 
@@ -1053,6 +1065,11 @@ textarea {
   border: 1px solid rgba(0, 230, 118, 0.38);
 }
 
+.hub-card.anime-hub {
+  background: linear-gradient(135deg, rgba(0, 245, 212, 0.16), rgba(6, 18, 20, 0.94));
+  border: 1px solid rgba(0, 245, 212, 0.42);
+}
+
 .hub-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.7);
@@ -1064,6 +1081,10 @@ textarea {
 
 .hub-card.series-hub:hover {
   border-color: #00e676;
+}
+
+.hub-card.anime-hub:hover {
+  border-color: #00f5d4;
 }
 
 .hub-card-left {
@@ -1092,6 +1113,11 @@ textarea {
   color: #00e676;
 }
 
+.anime-hub .hub-icon-box {
+  background: rgba(0, 245, 212, 0.18);
+  color: #00f5d4;
+}
+
 .hub-card-title {
   font-family: 'Outfit', sans-serif;
   font-size: 1.22rem;
@@ -1112,6 +1138,12 @@ textarea {
   background: rgba(255, 255, 255, 0.07);
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+@media (max-width: 780px) {
+  .hub-split-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 640px) {

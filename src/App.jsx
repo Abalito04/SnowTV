@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Film,
   Tv2,
+  Sparkles,
   RefreshCw
 } from 'lucide-react';
 import Navbar from './components/Navbar.jsx';
@@ -23,6 +24,7 @@ const VIEW_TO_PATH = {
   home: '/',
   movies: '/peliculas',
   series: '/series',
+  anime: '/anime',
   explore: '/categorias',
   mylist: '/mi-lista'
 };
@@ -31,9 +33,14 @@ const PATH_TO_VIEW = {
   '/': 'home',
   '/peliculas': 'movies',
   '/series': 'series',
+  '/anime': 'anime',
   '/categorias': 'explore',
   '/mi-lista': 'mylist'
 };
+
+function isAnimeTitle(item) {
+  return (item?.categories || []).some((c) => /^animes?$/i.test(String(c).trim()));
+}
 
 function slugifyTitle(text) {
   return (text || 'titulo')
@@ -75,6 +82,7 @@ export default function App() {
   const [selectedCategory, setSelectedCategory] = useState('Todas');
   const [movieGenreFilter, setMovieGenreFilter] = useState('Todas');
   const [seriesGenreFilter, setSeriesGenreFilter] = useState('Todas');
+  const [animeTypeFilter, setAnimeTypeFilter] = useState('Todo');
   const [searchQuery, setSearchQuery] = useState('');
 
   const [detailSeriesId, setDetailSeriesId] = useState(null);
@@ -211,7 +219,13 @@ export default function App() {
       nextPath = `/titulo/${slug}/${encodeURIComponent(detailSeriesId)}`;
       nextDocTitle = detailItem ? `${detailItem.title} — SnowTV` : 'SnowTV';
     } else if (activeView !== 'home') {
-      const labels = { movies: 'Películas', series: 'Series', explore: 'Categorías', mylist: 'Mi Lista' };
+      const labels = {
+        movies: 'Películas',
+        series: 'Series',
+        anime: 'Anime',
+        explore: 'Categorías',
+        mylist: 'Mi Lista'
+      };
       nextDocTitle = `${labels[activeView] || 'Inicio'} — SnowTV`;
     }
 
@@ -389,14 +403,19 @@ export default function App() {
     [series, detailSeriesId]
   );
 
-  // Listas 100% separadas: Películas vs Series
+  // Listas 100% separadas: Películas (no anime) vs Series (no anime) vs Anime (pelis y series de anime)
+  const animeList = useMemo(
+    () => series.filter((s) => isAnimeTitle(s)),
+    [series]
+  );
+
   const moviesList = useMemo(
-    () => series.filter((s) => s.mediaType === 'movie'),
+    () => series.filter((s) => s.mediaType === 'movie' && !isAnimeTitle(s)),
     [series]
   );
 
   const tvShowsList = useMemo(
-    () => series.filter((s) => s.mediaType !== 'movie'),
+    () => series.filter((s) => s.mediaType !== 'movie' && !isAnimeTitle(s)),
     [series]
   );
 
@@ -418,19 +437,31 @@ export default function App() {
     return copy;
   }, [tvShowsList]);
 
-  // En Inicio y en Películas mostramos películas al azar en el banner principal; en Series mostramos series al azar
+  const shuffledAnime = useMemo(() => {
+    const copy = [...animeList];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }, [animeList]);
+
+  // En Inicio y Películas: películas al azar; en Series: series al azar; en Anime: anime al azar
   const heroPool = useMemo(() => {
     if (activeView === 'series') return shuffledTvShows.slice(0, 8);
+    if (activeView === 'anime') return shuffledAnime.slice(0, 8);
     if (shuffledMovies.length > 0) return shuffledMovies.slice(0, 8);
+    if (shuffledAnime.length > 0) return shuffledAnime.slice(0, 8);
     return shuffledTvShows.slice(0, 8);
-  }, [shuffledMovies, shuffledTvShows, activeView]);
+  }, [shuffledMovies, shuffledTvShows, shuffledAnime, activeView]);
 
   const safeHeroIdx = heroPool.length > 0 ? heroIndex % heroPool.length : 0;
   const heroSeries = heroPool[safeHeroIdx] || null;
   const showBannerInView =
     activeView === 'home' ||
     (activeView === 'movies' && moviesList.length > 0) ||
-    (activeView === 'series' && tvShowsList.length > 0);
+    (activeView === 'series' && tvShowsList.length > 0) ||
+    (activeView === 'anime' && animeList.length > 0);
 
   const isHeroRotationPaused =
     heroPaused ||
@@ -516,6 +547,16 @@ export default function App() {
     if (seriesGenreFilter === 'Todas') return tvShowsList;
     return tvShowsList.filter((s) => (s.categories || []).includes(seriesGenreFilter));
   }, [tvShowsList, seriesGenreFilter]);
+
+  const filteredAnime = useMemo(() => {
+    if (animeTypeFilter === 'Películas') {
+      return animeList.filter((a) => a.mediaType === 'movie');
+    }
+    if (animeTypeFilter === 'Series') {
+      return animeList.filter((a) => a.mediaType !== 'movie');
+    }
+    return animeList;
+  }, [animeList, animeTypeFilter]);
 
   const filteredExplore = useMemo(() => {
     let list = series;
@@ -948,7 +989,7 @@ export default function App() {
               </section>
             )}
 
-            {/* ACCESOS PRINCIPALES LADO A LADO: SECCIÓN PELÍCULAS | SECCIÓN SERIES */}
+            {/* ACCESOS PRINCIPALES LADO A LADO: PELÍCULAS | SERIES | ANIME */}
             <div className="hub-split-row">
               <button
                 type="button"
@@ -989,9 +1030,29 @@ export default function App() {
                 </div>
                 <span className="hub-card-cta">Entrar →</span>
               </button>
+
+              <button
+                type="button"
+                data-tv-focus="true"
+                className="hub-card anime-hub"
+                onClick={() => setActiveView('anime')}
+              >
+                <div className="hub-card-left">
+                  <div className="hub-icon-box">
+                    <Sparkles size={24} />
+                  </div>
+                  <div>
+                    <div className="hub-card-title">Sección Anime</div>
+                    <div className="hub-card-sub">
+                      {animeList.length} título(s) • Películas y series
+                    </div>
+                  </div>
+                </div>
+                <span className="hub-card-cta">Entrar →</span>
+              </button>
             </div>
 
-            {/* FILA 1 ARRIBA DE TODO: PELÍCULAS */}
+            {/* FILA 1: PELÍCULAS */}
             {moviesList.length > 0 && (
               <section className="shelf-section">
                 <div className="shelf-header">
@@ -1013,7 +1074,7 @@ export default function App() {
               </section>
             )}
 
-            {/* FILA 2 JUSTO DEBAJO DE PELÍCULAS: SERIES */}
+            {/* FILA 2: SERIES */}
             {tvShowsList.length > 0 && (
               <section className="shelf-section">
                 <div className="shelf-header">
@@ -1031,6 +1092,28 @@ export default function App() {
                 </div>
                 <div className="shelf-row">
                   {tvShowsList.map((item) => renderMediaCard(item, 'series-shelf'))}
+                </div>
+              </section>
+            )}
+
+            {/* FILA 3: ANIME */}
+            {animeList.length > 0 && (
+              <section className="shelf-section">
+                <div className="shelf-header">
+                  <h2 className="shelf-title">
+                    Anime <span className="mint-pill">{animeList.length}</span>
+                  </h2>
+                  <button
+                    type="button"
+                    data-tv-focus="true"
+                    className="pill-btn"
+                    onClick={() => setActiveView('anime')}
+                  >
+                    Ver todo
+                  </button>
+                </div>
+                <div className="shelf-row">
+                  {animeList.map((item) => renderMediaCard(item, 'anime-shelf'))}
                 </div>
               </section>
             )}
@@ -1171,6 +1254,42 @@ export default function App() {
             ) : (
               <div className="media-grid">
                 {filteredTvShows.map((item) => renderMediaCard(item, 'ser-grid'))}
+              </div>
+            )}
+          </div>
+        </>
+      ) : activeView === 'anime' ? (
+        /* PESTAÑA EXCLUSIVA DE ANIME */
+        <>
+          {animeList.length > 0 && renderHeroBanner()}
+          <div className="grid-container" style={{ paddingTop: animeList.length > 0 ? 24 : 116 }}>
+            <div className="page-header">
+              <h1>✨ Anime ({filteredAnime.length})</h1>
+              <p>Sección exclusiva de películas y series de anime.</p>
+            </div>
+
+            <div className="category-chips">
+              {['Todo', 'Películas', 'Series'].map((t) => (
+                <button
+                  key={`anime-filter-${t}`}
+                  type="button"
+                  data-tv-focus="true"
+                  className={`chip ${animeTypeFilter === t ? 'active' : ''}`}
+                  onClick={() => setAnimeTypeFilter(t)}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+
+            {filteredAnime.length === 0 ? (
+              <p style={{ color: '#94b8b3' }}>
+                No hay títulos en este filtro todavía. Guardá tus archivos en una carpeta{' '}
+                <code>Anime</code> en Google Drive para que aparezcan acá.
+              </p>
+            ) : (
+              <div className="media-grid">
+                {filteredAnime.map((item) => renderMediaCard(item, 'anime-grid'))}
               </div>
             )}
           </div>

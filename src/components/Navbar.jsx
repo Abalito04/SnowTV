@@ -22,6 +22,7 @@ export default function Navbar({
     { id: 'home', label: 'Inicio' },
     { id: 'movies', label: 'Películas' },
     { id: 'series', label: 'Series' },
+    { id: 'anime', label: 'Anime' },
     { id: 'explore', label: 'Categorías' },
     { id: 'mylist', label: 'Mi Lista' }
   ];
