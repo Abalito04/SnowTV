@@ -479,25 +479,63 @@ export default function App() {
     return () => clearInterval(timer);
   }, [heroPool.length, isHeroRotationPaused, safeHeroIdx]);
 
+  // Continuar viendo: solo el ÚLTIMO título visto de cada sección (1 Película, 1 Serie, 1 Anime) si quedó sin terminar
   const continueWatchingItems = useMemo(() => {
-    const entries = [];
+    const latestBySection = new Map();
+
     for (const s of series) {
+      const sectionKey = isAnimeTitle(s)
+        ? 'anime'
+        : s.mediaType === 'movie'
+        ? 'movie'
+        : 'series';
+
+      // Tomar el episodio/película reproducido más recientemente dentro de este título (> 5s)
+      let latestForTitle = null;
       for (const season of s.seasons) {
         for (const ep of season.episodes) {
           const prog = progressMap[ep.id];
-          if (prog && prog.currentTime > 5) {
-            const pct =
-              prog.duration > 0
-                ? Math.min(100, Math.round((prog.currentTime / prog.duration) * 100))
-                : 15;
-            if (pct < 96) {
-              entries.push({ series: s, episode: ep, progress: prog, pct });
-            }
+          if (!prog || prog.currentTime <= 5) continue;
+          if (
+            !latestForTitle ||
+            (prog.updatedAt || 0) > (latestForTitle.progress.updatedAt || 0)
+          ) {
+            latestForTitle = { episode: ep, progress: prog };
           }
         }
       }
+
+      if (!latestForTitle) continue;
+
+      const prevSectionLatest = latestBySection.get(sectionKey);
+      if (
+        !prevSectionLatest ||
+        (latestForTitle.progress.updatedAt || 0) > (prevSectionLatest.progress.updatedAt || 0)
+      ) {
+        latestBySection.set(sectionKey, {
+          series: s,
+          episode: latestForTitle.episode,
+          progress: latestForTitle.progress,
+          sectionKey
+        });
+      }
     }
-    return entries.sort((a, b) => (b.progress.updatedAt || 0) - (a.progress.updatedAt || 0));
+
+    const pending = [];
+    for (const item of latestBySection.values()) {
+      const { progress: prog } = item;
+      const pct =
+        prog.duration > 0
+          ? Math.min(100, Math.round((prog.currentTime / prog.duration) * 100))
+          : 15;
+
+      // Solo mostrar si ese último título de la sección quedó pendiente (< 93%, ignorando créditos finales)
+      if (pct < 93) {
+        pending.push({ ...item, pct });
+      }
+    }
+
+    return pending.sort((a, b) => (b.progress.updatedAt || 0) - (a.progress.updatedAt || 0));
   }, [series, progressMap]);
 
   const favoriteItems = useMemo(
@@ -946,8 +984,22 @@ export default function App() {
                   <h2 className="shelf-title">Continuar viendo</h2>
                 </div>
                 <div className="shelf-row">
-                  {continueWatchingItems.map(({ series: s, episode: ep, pct }) => {
+                  {continueWatchingItems.map(({ series: s, episode: ep, pct, sectionKey }) => {
                     const isMov = s.mediaType === 'movie';
+                    const isAni = sectionKey === 'anime';
+                    const badgeClass = isAni
+                      ? 'badge-anime'
+                      : isMov
+                      ? 'badge-movie'
+                      : 'badge-series';
+                    const badgeText = isAni
+                      ? isMov
+                        ? 'ANIME'
+                        : `ANIME • T${ep.seasonNumber}:E${ep.episodeNumber}`
+                      : isMov
+                      ? 'PELÍCULA'
+                      : `SERIE • T${ep.seasonNumber}:E${ep.episodeNumber}`;
+
                     return (
                       <button
                         key={`cw-${ep.id}`}
@@ -962,9 +1014,15 @@ export default function App() {
                             alt={ep.title}
                             className="media-thumb"
                           />
-                          <span className={`card-badge-top ${isMov ? 'badge-movie' : 'badge-series'}`}>
-                            {isMov ? <Film size={11} /> : <Tv2 size={11} />}
-                            {isMov ? 'PELÍCULA' : `T${ep.seasonNumber}:E${ep.episodeNumber}`}
+                          <span className={`card-badge-top ${badgeClass}`}>
+                            {isAni ? (
+                              <Sparkles size={11} />
+                            ) : isMov ? (
+                              <Film size={11} />
+                            ) : (
+                              <Tv2 size={11} />
+                            )}
+                            {badgeText}
                           </span>
                           <div className="card-play-overlay">
                             <div className="play-circle">

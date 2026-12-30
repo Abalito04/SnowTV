@@ -737,6 +737,12 @@ textarea {
   color: #6ee7b7;
 }
 
+.card-badge-top.badge-anime {
+  background: rgba(3, 22, 20, 0.92);
+  border: 1px solid rgba(0, 245, 212, 0.68);
+  color: #5eead4;
+}
+
 .card-category-chip {
   position: absolute;
   top: 9px;
