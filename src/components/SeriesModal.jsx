@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, Play, Plus, Check, Trash2, Film, Tv2, SkipBack } from 'lucide-react';
 import { apiUrl } from '../utils/api.js';
+import { focusElementClean } from '../hooks/useSpatialNav.js';
 
 function formatDurationSec(seconds) {
   const totalMins = Math.round((Number(seconds) || 0) / 60);
@@ -32,6 +33,34 @@ export default function SeriesModal({
 }) {
   const isMovie = series.mediaType === 'movie';
   const [selectedSeason, setSelectedSeason] = useState(series.seasons[0]?.seasonNumber || 1);
+  const playBtnRef = useRef(null);
+  const openedAtRef = useRef(Date.now());
+
+  // Al abrir cualquier película o serie, dejar "Ver Película / Reproducir" seleccionado e iluminado de inmediato
+  useEffect(() => {
+    openedAtRef.current = Date.now();
+    const forceTvRing =
+      typeof window !== 'undefined' &&
+      !window.matchMedia?.('(pointer: coarse)')?.matches &&
+      (Boolean(window.Capacitor?.isNativePlatform?.()) ||
+        /tv|aft|bravia|tizen|web0s|leanback/i.test(navigator.userAgent || ''));
+
+    if (playBtnRef.current) focusElementClean(playBtnRef.current, forceTvRing);
+    const raf = requestAnimationFrame(() => {
+      if (playBtnRef.current) focusElementClean(playBtnRef.current, forceTvRing);
+    });
+    const t1 = setTimeout(() => {
+      if (playBtnRef.current) focusElementClean(playBtnRef.current, forceTvRing);
+    }, 80);
+    const t2 = setTimeout(() => {
+      if (playBtnRef.current) focusElementClean(playBtnRef.current, forceTvRing);
+    }, 180);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [series.id]);
 
   const currentSeason =
     series.seasons.find((s) => s.seasonNumber === selectedSeason) || series.seasons[0];
@@ -71,16 +100,6 @@ export default function SeriesModal({
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
-        <button
-          type="button"
-          data-tv-focus="true"
-          className="modal-close"
-          onClick={onClose}
-          title="Cerrar (Esc)"
-        >
-          <X size={20} />
-        </button>
-
         <div className="series-modal-hero">
           <img src={apiUrl(series.backdrop || series.poster)} alt={series.title} />
           <div className="series-modal-hero-info">
@@ -144,11 +163,16 @@ export default function SeriesModal({
             <div className="hero-buttons">
               {resumeTarget && (
                 <button
+                  ref={playBtnRef}
                   type="button"
+                  autoFocus
                   data-tv-focus="true"
                   data-tv-autofocus="true"
                   className="btn-hero-play"
-                  onClick={() => onPlayEpisode(series, resumeTarget, false)}
+                  onClick={() => {
+                    if (Date.now() - openedAtRef.current < 200) return;
+                    onPlayEpisode(series, resumeTarget, false);
+                  }}
                 >
                   <Play size={19} fill="currentColor" />
                   {watchedEntries.length > 0
@@ -328,6 +352,16 @@ export default function SeriesModal({
             </>
           )}
         </div>
+
+        <button
+          type="button"
+          data-tv-focus="true"
+          className="modal-close"
+          onClick={onClose}
+          title="Cerrar (Esc)"
+        >
+          <X size={20} />
+        </button>
       </div>
     </div>
   );

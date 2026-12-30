@@ -342,6 +342,7 @@ export default function VideoPlayer({
     setProbeReady(isDirectMp4);
     setMediaInfo(null);
     setSelectedAudioIdx(0);
+    setSubChoice({ kind: 'off' });
     setSubDelay(0);
     setCues([]);
     setAvMenuOpen(false);
@@ -352,9 +353,7 @@ export default function VideoPlayer({
       episode.id?.startsWith('gdep-') || episode.streamUrl?.startsWith('/stream/');
     if (!isManagedStream) {
       setSeekState({ requestedStart: 0, actualStart: 0 });
-      setSubChoice(
-        episode.subtitleUrl ? { kind: 'remote', url: episode.subtitleUrl } : { kind: 'off' }
-      );
+      setSubChoice({ kind: 'off' });
       setProbeReady(true);
       return;
     }
@@ -382,27 +381,8 @@ export default function VideoPlayer({
           setSeekState({ requestedStart: 0, actualStart: 0 });
         }
 
-        const firstAudio = info.audioTracks?.[0];
-        const extSubs = info.externalSubtitles || [];
-        const intSubs = info.subtitleTracks || [];
-
-        if (extSubs.length > 0) {
-          setSubChoice({ kind: 'external', id: extSubs[0].id });
-        } else if (isSpanishAudio(firstAudio)) {
-          const forced = intSubs.find((s) => isForcedSub(s.title));
-          setSubChoice(forced ? { kind: 'internal', index: forced.index } : { kind: 'off' });
-        } else if (intSubs.length > 0) {
-          const spanishFull =
-            intSubs.find(
-              (s) =>
-                !isForcedSub(s.title) &&
-                ((s.lang || '').toLowerCase() === 'spa' ||
-                  (s.title || '').toLowerCase().includes('español'))
-            ) || intSubs[0];
-          setSubChoice({ kind: 'internal', index: spanishFull.index });
-        } else {
-          setSubChoice({ kind: 'off' });
-        }
+        // Arrancar siempre con los subtítulos desactivados por defecto (el usuario los activa si quiere desde Audio y Subtítulos)
+        setSubChoice({ kind: 'off' });
 
         setProbeReady(true);
       } catch {
@@ -714,47 +694,44 @@ export default function VideoPlayer({
       const anyOverlayOpen = avMenuOpen || epMenuOpen || castMenuOpen;
 
       // Si los controles estaban ocultos mirando la película:
-      // Izquierda/Derecha adelanta/retrocede directo; OK o Arriba/Abajo despierta los controles y enfoca Pausa
+      // Cualquier flecha u OK despierta primero el panel de controles y enfoca Pausar (sin adelantar la peli por accidente)
       if (!hudVisible && !anyOverlayOpen) {
-        if (e.key === 'ArrowLeft') {
-          e.preventDefault();
-          seekToTime(currentTime - 10);
-          requestAnimationFrame(() => focusDefaultInScope());
-          return true;
-        }
-        if (e.key === 'ArrowRight') {
-          e.preventDefault();
-          seekToTime(currentTime + 10);
-          requestAnimationFrame(() => focusDefaultInScope());
-          return true;
-        }
         if (
+          e.key === 'ArrowLeft' ||
+          e.key === 'ArrowRight' ||
           e.key === 'ArrowUp' ||
           e.key === 'ArrowDown' ||
           e.key === 'Enter' ||
           e.key === ' ' ||
           e.key === 'Select' ||
-          e.keyCode === 23
+          e.keyCode === 23 ||
+          e.keyCode === 66
         ) {
           e.preventDefault();
           e.stopPropagation();
           showHudTemporarily();
-          requestAnimationFrame(() => focusDefaultInScope());
+          requestAnimationFrame(() => focusDefaultInScope( undefined, true));
           return true;
         }
       }
 
       showHudTemporarily();
 
-      // Si el foco está en la barra de tiempo del reproductor, Izquierda/Derecha adelanta o retrocede 10s
-      if (document.activeElement?.classList?.contains('timeline-slider')) {
+      // Si el foco está explícitamente en la barra de reproducción (abajo del todo), Izquierda/Derecha mueve -10s / +10s
+      const isTimelineFocused =
+        document.activeElement?.classList?.contains('timeline-slider') ||
+        Boolean(document.querySelector('.timeline-slider.tv-focused'));
+
+      if (isTimelineFocused) {
         if (e.key === 'ArrowLeft') {
           e.preventDefault();
+          e.stopPropagation();
           seekToTime(currentTime - 10);
           return true;
         }
         if (e.key === 'ArrowRight') {
           e.preventDefault();
+          e.stopPropagation();
           seekToTime(currentTime + 10);
           return true;
         }
@@ -1655,42 +1632,8 @@ export default function VideoPlayer({
             </button>
           </div>
 
-          {/* Barra Inferior Compacta que nunca desborda la pantalla */}
+          {/* Barra Inferior: Primero fila de botones (navegación horizontal limpia), y AL ÚLTIMO abajo del todo la barra de progreso */}
           <div className="player-bottom" onClick={(e) => e.stopPropagation()}>
-            <div className="timeline-row">
-              <span className="time-label">{formatTime(currentTime)}</span>
-              <input
-                type="range"
-                data-tv-focus="true"
-                min={0}
-                max={duration || 100}
-                step={1}
-                value={currentTime}
-                className="timeline-slider"
-                onPointerDown={() => {
-                  isDraggingSliderRef.current = true;
-                }}
-                onChange={(e) => {
-                  const val = Number(e.target.value);
-                  if (isDraggingSliderRef.current) {
-                    setCurrentTime(val);
-                    showHudTemporarily();
-                  } else {
-                    seekToTime(val, false);
-                  }
-                }}
-                onPointerUp={(e) => {
-                  isDraggingSliderRef.current = false;
-                  seekToTime(Number(e.currentTarget.value), true);
-                }}
-                onTouchEnd={(e) => {
-                  isDraggingSliderRef.current = false;
-                  seekToTime(Number(e.currentTarget.value), true);
-                }}
-              />
-              <span className="time-label">{formatTime(duration)}</span>
-            </div>
-
             <div className="controls-row">
               <div className="controls-group">
                 <button
@@ -1724,8 +1667,76 @@ export default function VideoPlayer({
                   <span>+10s</span>
                 </button>
 
+                <button
+                  type="button"
+                  data-tv-focus="true"
+                  className="ctrl-btn"
+                  onClick={handleRestartFromStart}
+                  title="Reiniciar desde el principio (0:00)"
+                >
+                  <SkipBack size={16} />
+                  <span className="hide-xs">Reiniciar</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-tv-focus="true"
+                  className="ctrl-btn"
+                  onClick={handleStopPlayback}
+                  title="Detener y salir (resetea el progreso)"
+                >
+                  <Square size={15} fill="currentColor" />
+                  <span className="hide-xs">Stop</span>
+                </button>
+              </div>
+
+              <div className="controls-group controls-right">
+                <button
+                  type="button"
+                  data-tv-focus="true"
+                  className="ctrl-btn"
+                  style={{
+                    borderColor: avMenuOpen ? '#00f5d4' : 'rgba(0, 245, 212, 0.45)',
+                    background: avMenuOpen ? 'rgba(20, 184, 166, 0.28)' : undefined
+                  }}
+                  onClick={() => {
+                    setEpMenuOpen(false);
+                    setAvMenuOpen((prev) => !prev);
+                  }}
+                >
+                  <Subtitles size={17} color="#00f5d4" />
+                  <span>Audio y Subs</span>
+                </button>
+
+                {!isMovie && flatEpisodes.length > 1 && (
+                  <button
+                    type="button"
+                    data-tv-focus="true"
+                    className="ctrl-btn"
+                    onClick={() => {
+                      setAvMenuOpen(false);
+                      setEpMenuOpen((prev) => !prev);
+                    }}
+                  >
+                    <Layers size={17} />
+                    <span>Episodios</span>
+                  </button>
+                )}
+
+                {nextEpisode && (
+                  <button
+                    type="button"
+                    data-tv-focus="true"
+                    className="ctrl-btn"
+                    onClick={() => onSelectEpisode(nextEpisode)}
+                  >
+                    <SkipForward size={17} />
+                    <span>Siguiente</span>
+                  </button>
+                )}
+
                 <div
-                  className="volume-control-wrap"
+                  className="volume-control-wrap hide-mobile-player"
                   onWheel={(e) => {
                     e.preventDefault();
                     changeVolumeBy(e.deltaY < 0 ? 0.05 : -0.05);
@@ -1757,73 +1768,6 @@ export default function VideoPlayer({
                     <span className="volume-pct">{effectiveVolPct}%</span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  data-tv-focus="true"
-                  className="ctrl-btn"
-                  onClick={handleRestartFromStart}
-                  title="Reiniciar desde el principio (0:00)"
-                >
-                  <SkipBack size={16} />
-                  <span className="hide-xs">Reiniciar</span>
-                </button>
-
-                <button
-                  type="button"
-                  data-tv-focus="true"
-                  className="ctrl-btn"
-                  onClick={handleStopPlayback}
-                  title="Detener y salir (resetea el progreso)"
-                >
-                  <Square size={15} fill="currentColor" />
-                  <span className="hide-xs">Stop</span>
-                </button>
-              </div>
-
-              <div className="controls-group controls-right">
-                {!isMovie && flatEpisodes.length > 1 && (
-                  <button
-                    type="button"
-                    data-tv-focus="true"
-                    className="ctrl-btn"
-                    onClick={() => {
-                      setAvMenuOpen(false);
-                      setEpMenuOpen((prev) => !prev);
-                    }}
-                  >
-                    <Layers size={17} />
-                    <span>Episodios</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  data-tv-focus="true"
-                  className="ctrl-btn"
-                  style={{
-                    borderColor: avMenuOpen ? '#00f5d4' : 'rgba(0, 245, 212, 0.45)',
-                    background: avMenuOpen ? 'rgba(20, 184, 166, 0.28)' : undefined
-                  }}
-                  onClick={() => {
-                    setEpMenuOpen(false);
-                    setAvMenuOpen((prev) => !prev);
-                  }}
-                >
-                  <Subtitles size={17} color="#00f5d4" />
-                  <span>Audio y Subs</span>
-                </button>
-
-                {nextEpisode && (
-                  <button
-                    type="button"
-                    data-tv-focus="true"
-                    className="ctrl-btn"
-                    onClick={() => onSelectEpisode(nextEpisode)}
-                  >
-                    <SkipForward size={17} />
-                    <span>Siguiente</span>
-                  </button>
-                )}
 
                 <button
                   type="button"
@@ -1835,6 +1779,41 @@ export default function VideoPlayer({
                   {isFullscreen ? <Minimize size={17} /> : <Maximize size={17} />}
                 </button>
               </div>
+            </div>
+
+            <div className="timeline-row">
+              <span className="time-label">{formatTime(currentTime)}</span>
+              <input
+                type="range"
+                data-tv-focus="true"
+                min={0}
+                max={duration || 100}
+                step={1}
+                value={currentTime}
+                aria-label="Barra de progreso de reproducción"
+                className="timeline-slider"
+                onPointerDown={() => {
+                  isDraggingSliderRef.current = true;
+                }}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  if (isDraggingSliderRef.current) {
+                    setCurrentTime(val);
+                    showHudTemporarily();
+                  } else {
+                    seekToTime(val, false);
+                  }
+                }}
+                onPointerUp={(e) => {
+                  isDraggingSliderRef.current = false;
+                  seekToTime(Number(e.currentTarget.value), true);
+                }}
+                onTouchEnd={(e) => {
+                  isDraggingSliderRef.current = false;
+                  seekToTime(Number(e.currentTarget.value), true);
+                }}
+              />
+              <span className="time-label">{formatTime(duration)}</span>
             </div>
           </div>
         </div>

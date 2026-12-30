@@ -1,7 +1,17 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 const HORIZONTAL_ROW_SELECTOR =
-  '.shelf-row, .navbar-links, .mobile-nav-pills, .hero-buttons, .hub-split-row, .category-chips, .season-tabs';
+  '.shelf-row, .navbar-links, .mobile-nav-pills, .hero-buttons, .hub-split-row, .category-chips, .season-tabs, .controls-row, .player-topbar, .av-tool-group';
+
+let activeTvElement = null;
+// En Smart TV (Android TV no tiene pantalla táctil coarse) activamos el resaltado visual desde el segundo 0
+let tvNavigationMode =
+  typeof window !== 'undefined' &&
+  (Boolean(window.Capacitor?.isNativePlatform?.()) || !window.matchMedia?.('(pointer: coarse)')?.matches);
+
+function clearAllTvFocusClasses() {
+  document.querySelectorAll('.tv-focused').forEach((node) => node.classList.remove('tv-focused'));
+}
 
 function isElementVisible(el) {
   if (!el || el.disabled) return false;
@@ -73,26 +83,35 @@ export function keepElementInViewFast(el) {
   }
 }
 
-export function focusElementClean(el) {
+export function focusElementClean(el, forceHighlight = false) {
   if (!el) return false;
+  activeTvElement = el;
+  clearAllTvFocusClasses();
+  if (tvNavigationMode || forceHighlight) {
+    el.classList.add('tv-focused');
+  }
   keepElementInViewFast(el);
-  el.focus({ preventScroll: true });
+  try {
+    el.focus({ preventScroll: true });
+  } catch {
+    el.focus();
+  }
   return true;
 }
 
-export function focusDefaultInScope(scopeRoot = getActiveScopeRoot()) {
+export function focusDefaultInScope(scopeRoot = getActiveScopeRoot(), forceHighlight = false) {
   if (!scopeRoot) return false;
   const preferred =
     scopeRoot.querySelector('[data-tv-autofocus="true"]') ||
     scopeRoot.querySelector('.av-track-item.selected[data-tv-focus="true"]');
 
   if (preferred && isElementVisible(preferred)) {
-    return focusElementClean(preferred);
+    return focusElementClean(preferred, forceHighlight);
   }
 
   const candidates = getFocusableCandidates(scopeRoot);
   if (candidates.length > 0) {
-    return focusElementClean(candidates[0]);
+    return focusElementClean(candidates[0], forceHighlight);
   }
   return false;
 }
@@ -126,8 +145,12 @@ function findNextFocusable(active, dir, scopeRoot) {
       if (nextIdx >= 0 && nextIdx < rowItems.length) {
         return rowItems[nextIdx];
       }
-      // En un carrusel de películas/series (.shelf-row), llegar al tope izquierdo/derecho no salta a otra fila
-      if (activeRow.classList.contains('shelf-row')) {
+      // En carruseles (.shelf-row) y barras del reproductor (.controls-row, .player-topbar), llegar al tope no salta a otra fila
+      if (
+        activeRow.classList.contains('shelf-row') ||
+        activeRow.classList.contains('controls-row') ||
+        activeRow.classList.contains('player-topbar')
+      ) {
         return null;
       }
     }
@@ -161,12 +184,20 @@ function findNextFocusable(active, dir, scopeRoot) {
     let crossDist = 0;
     let overlapRatio = 0;
 
+    const inSameAvColumns =
+      Boolean(active.closest('.av-columns')) &&
+      active.closest('.av-columns') === el.closest('.av-columns');
+
     if (dir === 'ArrowRight') {
       if (tx <= cx + 6) continue;
       const vOverlap = getOverlapLength(cur.top, cur.bottom, rect.top, rect.bottom);
       overlapRatio = vOverlap / Math.max(1, Math.min(cur.height, rect.height));
-      // Si está en una fila muy distinta verticalmente, evitar saltos diagonales locos
-      if (overlapRatio === 0 && Math.abs(ty - cy) > Math.max(cur.height, rect.height) * 1.35) {
+      // Si está en una fila muy distinta verticalmente (salvo cambio de columna Audio <-> Subtítulos), evitar saltos diagonales
+      if (
+        !inSameAvColumns &&
+        overlapRatio === 0 &&
+        Math.abs(ty - cy) > Math.max(cur.height, rect.height) * 1.35
+      ) {
         continue;
       }
       primaryDist = Math.max(0, rect.left - cur.right);
@@ -175,7 +206,11 @@ function findNextFocusable(active, dir, scopeRoot) {
       if (tx >= cx - 6) continue;
       const vOverlap = getOverlapLength(cur.top, cur.bottom, rect.top, rect.bottom);
       overlapRatio = vOverlap / Math.max(1, Math.min(cur.height, rect.height));
-      if (overlapRatio === 0 && Math.abs(ty - cy) > Math.max(cur.height, rect.height) * 1.35) {
+      if (
+        !inSameAvColumns &&
+        overlapRatio === 0 &&
+        Math.abs(ty - cy) > Math.max(cur.height, rect.height) * 1.35
+      ) {
         continue;
       }
       primaryDist = Math.max(0, cur.left - rect.right);
@@ -216,6 +251,11 @@ function findNextFocusable(active, dir, scopeRoot) {
  * - Scroll instantáneo sin lag (60 FPS en WebView de TV).
  */
 export function useSpatialNav({ onBack, disabled = false, customKeyHandler } = {}) {
+  const onBackRef = useRef(onBack);
+  const customKeyHandlerRef = useRef(customKeyHandler);
+  onBackRef.current = onBack;
+  customKeyHandlerRef.current = customKeyHandler;
+
   useEffect(() => {
     if (disabled) return;
 
@@ -257,9 +297,23 @@ export function useSpatialNav({ onBack, disabled = false, customKeyHandler } = {
     });
     observer.observe(document.body, { childList: true, subtree: true });
 
+    const onMouseMove = (e) => {
+      if (Math.abs(e.movementX || 0) > 2 || Math.abs(e.movementY || 0) > 2) {
+        if (tvNavigationMode) {
+          tvNavigationMode = false;
+          clearAllTvFocusClasses();
+        }
+      }
+    };
+
     const handleKeyDown = (e) => {
-      if (customKeyHandler) {
-        const consumed = customKeyHandler(e);
+      const navKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Select'];
+      if (navKeys.includes(e.key) || e.keyCode === 23 || e.keyCode === 66) {
+        tvNavigationMode = true;
+      }
+
+      if (customKeyHandlerRef.current) {
+        const consumed = customKeyHandlerRef.current(e);
         if (consumed) return;
       }
 
@@ -286,8 +340,8 @@ export function useSpatialNav({ onBack, disabled = false, customKeyHandler } = {
           e.preventDefault();
           return;
         }
-        if (onBack) {
-          const handled = onBack();
+        if (onBackRef.current) {
+          const handled = onBackRef.current();
           if (handled) {
             e.preventDefault();
             e.stopPropagation();
@@ -296,55 +350,86 @@ export function useSpatialNav({ onBack, disabled = false, customKeyHandler } = {
         }
       }
 
-      // Si está escribiendo en el buscador con teclado en pantalla de TV:
-      // Flecha Abajo o Enter sale del input y baja directo a los resultados!
       if (isTextInput) {
         if (e.key === 'ArrowDown' || e.key === 'Enter') {
           e.preventDefault();
           active.blur();
           const next = findNextFocusable(active, 'ArrowDown', scopeRoot);
-          if (next) focusElementClean(next);
+          if (next) focusElementClean(next, true);
         }
         return;
       }
 
-      // Soporte para botón central OK / DPAD_CENTER de controles remotos Android TV (keyCode 23)
-      const isDpadCenter =
-        e.key === 'Select' || (e.keyCode === 23 && e.key !== 'Enter' && e.key !== ' ');
-      if (isDpadCenter && active && scopeRoot.contains(active) && typeof active.click === 'function') {
-        e.preventDefault();
-        active.click();
-        return;
+      // Resolver elemento enfocado real dentro del modal/pantalla activa (incluso si Android WebView dejó document.activeElement en body)
+      const currentFocused =
+        active && active !== document.body && scopeRoot.contains(active) && isElementVisible(active)
+          ? active
+          : activeTvElement && scopeRoot.contains(activeTvElement) && isElementVisible(activeTvElement)
+          ? activeTvElement
+          : null;
+
+      // Botón OK / Enter / DPAD_CENTER del control remoto:
+      // Si Android WebView dejó el foco nativo en document.body ("en el aire"), accionar directo el botón marcado (ej. "Ver Película")!
+      const isConfirmKey =
+        e.key === 'Enter' || e.key === 'Select' || e.keyCode === 23 || e.keyCode === 66;
+
+      if (isConfirmKey) {
+        const nativeAlreadyOnButton =
+          active &&
+          active === currentFocused &&
+          e.key === 'Enter' &&
+          e.keyCode !== 23;
+
+        if (!nativeAlreadyOnButton) {
+          const targetBtn =
+            currentFocused ||
+            scopeRoot.querySelector('[data-tv-autofocus="true"]') ||
+            getFocusableCandidates(scopeRoot)[0];
+
+          if (targetBtn && isElementVisible(targetBtn) && typeof targetBtn.click === 'function') {
+            e.preventDefault();
+            e.stopPropagation();
+            focusElementClean(targetBtn, true);
+            targetBtn.click();
+            return;
+          }
+        }
       }
 
       const dirs = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
       if (!dirs.includes(e.key)) return;
 
-      // Si está parado sobre una barra de progreso/volumen (<input type="range">), dejar Izquierda/Derecha para moverla
       if (isRangeInput && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
         return;
       }
 
-      // Bloquear siempre el scroll/foco nativo de Android WebView para que no pelee ni trabe el movimiento
       e.preventDefault();
       e.stopPropagation();
 
-      // Si el foco actual quedó afuera del modal/popover activo (o no hay nada enfocado), enfocar el botón principal del modal
-      if (!active || active === document.body || !scopeRoot.contains(active) || !isElementVisible(active)) {
-        focusDefaultInScope(scopeRoot);
+      // Si no había referencia previa dentro del modal, arrancar desde el botón principal ("Ver Película") y moverse desde ahí!
+      const originEl =
+        currentFocused ||
+        scopeRoot.querySelector('[data-tv-autofocus="true"]');
+
+      if (!originEl || !isElementVisible(originEl)) {
+        focusDefaultInScope(scopeRoot, true);
         return;
       }
 
-      const next = findNextFocusable(active, e.key, scopeRoot);
+      const next = findNextFocusable(originEl, e.key, scopeRoot);
       if (next) {
-        focusElementClean(next);
+        focusElementClean(next, true);
+      } else {
+        focusElementClean(originEl, true);
       }
     };
 
+    window.addEventListener('mousemove', onMouseMove, { passive: true });
     window.addEventListener('keydown', handleKeyDown, { capture: true });
     return () => {
       observer.disconnect();
+      window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('keydown', handleKeyDown, { capture: true });
     };
-  }, [onBack, disabled, customKeyHandler]);
+  }, [disabled]);
 }

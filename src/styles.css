@@ -32,41 +32,47 @@ body {
 }
 
 /* Foco instantáneo de alto contraste y 60 FPS para Control Remoto de Smart TV y Teclado */
-[data-tv-focus="true"]:focus {
+[data-tv-focus="true"].tv-focused,
+[data-tv-focus="true"]:focus-visible {
   outline: 3px solid #00f5d4 !important;
   outline-offset: 2px;
   z-index: 30;
 }
 
-.media-card[data-tv-focus="true"]:focus {
+.media-card[data-tv-focus="true"].tv-focused,
+.media-card[data-tv-focus="true"]:focus-visible {
   transform: scale(1.04);
   border-color: #00f5d4;
 }
 
-.btn-hero-play[data-tv-focus="true"]:focus,
-.btn-hero-secondary[data-tv-focus="true"]:focus,
-.ctrl-btn[data-tv-focus="true"]:focus,
-.episode-item[data-tv-focus="true"]:focus,
-.av-track-item[data-tv-focus="true"]:focus {
+.btn-hero-play[data-tv-focus="true"].tv-focused,
+.btn-hero-play[data-tv-focus="true"]:focus-visible,
+.btn-hero-secondary[data-tv-focus="true"].tv-focused,
+.btn-hero-secondary[data-tv-focus="true"]:focus-visible,
+.ctrl-btn[data-tv-focus="true"].tv-focused,
+.ctrl-btn[data-tv-focus="true"]:focus-visible,
+.volume-mute-btn[data-tv-focus="true"].tv-focused,
+.volume-mute-btn[data-tv-focus="true"]:focus-visible,
+.mini-btn[data-tv-focus="true"].tv-focused,
+.mini-btn[data-tv-focus="true"]:focus-visible,
+.icon-btn-ghost[data-tv-focus="true"].tv-focused,
+.icon-btn-ghost[data-tv-focus="true"]:focus-visible,
+.episode-item[data-tv-focus="true"].tv-focused,
+.episode-item[data-tv-focus="true"]:focus-visible,
+.av-track-item[data-tv-focus="true"].tv-focused,
+.av-track-item[data-tv-focus="true"]:focus-visible {
   outline: 3px solid #ffffff !important;
-  outline-offset: 2px;
+  outline-offset: 3px;
   background-color: rgba(0, 245, 212, 0.24);
 }
 
-.btn-hero-play[data-tv-focus="true"]:focus,
-.ctrl-btn.primary[data-tv-focus="true"]:focus {
+.btn-hero-play[data-tv-focus="true"].tv-focused,
+.btn-hero-play[data-tv-focus="true"]:focus-visible,
+.ctrl-btn.primary[data-tv-focus="true"].tv-focused,
+.ctrl-btn.primary[data-tv-focus="true"]:focus-visible {
   background: linear-gradient(135deg, #5ffbf1, #00ff88);
   color: #01110d;
-}
-
-/* En PC con mouse: ocultar el anillo tras hacer clic con el ratón (se mantiene al usar flechas) */
-@media (hover: hover) and (pointer: fine) {
-  [data-tv-focus="true"]:focus:not(:focus-visible) {
-    outline: none !important;
-  }
-  .media-card[data-tv-focus="true"]:focus:not(:focus-visible) {
-    transform: none;
-  }
+  transform: scale(1.04);
 }
 
 button,
@@ -1326,6 +1332,16 @@ textarea {
   align-items: center;
   gap: 10px;
   width: 100%;
+  padding: 5px 10px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.timeline-row:has(.timeline-slider.tv-focused),
+.timeline-row:has(.timeline-slider:focus-visible) {
+  background: rgba(0, 245, 212, 0.14);
+  border-color: #00f5d4;
 }
 
 .timeline-slider {
@@ -1334,6 +1350,14 @@ textarea {
   accent-color: var(--accent-turquoise);
   height: 6px;
   cursor: pointer;
+}
+
+.timeline-slider.tv-focused,
+.timeline-slider:focus-visible {
+  height: 9px;
+  outline: 2px solid #ffffff !important;
+  outline-offset: 4px;
+  border-radius: 999px;
 }
 
 .time-label {
